@@ -9,11 +9,12 @@ the account-owned steps below before uploading the first public build.
 - [x] Open the intended non-beta Xcode once and accept Apple's Xcode license.
   Command-line builds from the installed stable Xcode currently stop at the
   unaccepted license; accepting legal terms must be done by the account owner.
-- [ ] In Certificates, Identifiers & Profiles, confirm App ID
-  `org.themullers.madeleine.seek` exists for team `84URFQ3GPW` and enable Game
-  Center. Regenerate/download the automatic provisioning profile afterward.
-- [ ] In App Store Connect, create version 1.0, enable Game Center for that app
-  version, and save the multiplayer compatibility settings.
+- [x] In Certificates, Identifiers & Profiles, confirm App ID
+  `hideandseek.themullers.org` exists for team `84URFQ3GPW` and has Game
+  Center enabled. Regenerate/download the automatic provisioning profile
+  afterward if Xcode requests it.
+- [x] In App Store Connect, enable Game Center for version 1.0 and save the
+  multiplayer compatibility settings.
 - [ ] Remove or replace the two malformed cached provisioning profiles if Xcode
   continues warning that a profile has no UUID. Let automatic signing generate
   a clean profile with the Game Center entitlement.

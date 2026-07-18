@@ -1,0 +1,506 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 100;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		097FE19E3005A6B00016B54E /* RealtimeTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 097FE19C3005A2FE0016B54E /* RealtimeTransport.swift */; };
+		097FE19F3005A6B00016B54E /* GameKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 097FE19D3005A4F80016B54E /* GameKitService.swift */; };
+		098A6ED72F98A67100A2990D /* seek.icon in Resources */ = {isa = PBXBuildFile; fileRef = 098A6ED62F98A67100A2990D /* seek.icon */; };
+		AA000001 /* HideAndSeekApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000001 /* HideAndSeekApp.swift */; };
+		AA000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000002 /* ContentView.swift */; };
+		AA000003 /* FindView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000003 /* FindView.swift */; };
+		AA000004 /* FullMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000004 /* FullMapView.swift */; };
+		AA000005 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000005 /* ChatView.swift */; };
+		AA000006 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000006 /* SettingsView.swift */; };
+		AA000007 /* PlayerBubbleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000007 /* PlayerBubbleView.swift */; };
+		AA000008 /* PulseRingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000008 /* PulseRingView.swift */; };
+		AA000009 /* GameMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000009 /* GameMapView.swift */; };
+		AA000010 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000010 /* Game.swift */; };
+		AA000011 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000011 /* Player.swift */; };
+		AA000012 /* Message.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000012 /* Message.swift */; };
+		AA000013 /* GameViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000013 /* GameViewModel.swift */; };
+		AA000014 /* ChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000014 /* ChatViewModel.swift */; };
+		AA000015 /* LocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000015 /* LocationService.swift */; };
+		AA000016 /* HapticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000016 /* HapticsService.swift */; };
+		AA000017 /* SoundService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000017 /* SoundService.swift */; };
+		AA000020 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AB000020 /* Assets.xcassets */; };
+		AA000030 /* NetworkMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000030 /* NetworkMessage.swift */; };
+		AA000032 /* QRCodeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000032 /* QRCodeService.swift */; };
+		AA000033 /* QRCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000033 /* QRCodeView.swift */; };
+		AA000034 /* AppCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000034 /* AppCoordinator.swift */; };
+		AA000035 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000035 /* WelcomeView.swift */; };
+		AA000036 /* HostLobbyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000036 /* HostLobbyView.swift */; };
+		AA000037 /* JoinLobbyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000037 /* JoinLobbyView.swift */; };
+		AA000038 /* BoundarySetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000038 /* BoundarySetupView.swift */; };
+		AA000039 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AB000039 /* PrivacyInfo.xcprivacy */; };
+		AA000040 /* QRCodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000040 /* QRCodeScannerView.swift */; };
+		AA000041 /* SessionRecoveryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000041 /* SessionRecoveryStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		097FE19C3005A2FE0016B54E /* RealtimeTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeTransport.swift; sourceTree = "<group>"; };
+		097FE19D3005A4F80016B54E /* GameKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameKitService.swift; sourceTree = "<group>"; };
+		097FE1A03005A6B00016B54E /* HideAndSeek.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HideAndSeek.entitlements; sourceTree = "<group>"; };
+		098A6ED62F98A67100A2990D /* seek.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = seek.icon; sourceTree = "<group>"; };
+		AB000001 /* HideAndSeekApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HideAndSeekApp.swift; sourceTree = "<group>"; };
+		AB000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		AB000003 /* FindView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindView.swift; sourceTree = "<group>"; };
+		AB000004 /* FullMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullMapView.swift; sourceTree = "<group>"; };
+		AB000005 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		AB000006 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		AB000007 /* PlayerBubbleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerBubbleView.swift; sourceTree = "<group>"; };
+		AB000008 /* PulseRingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseRingView.swift; sourceTree = "<group>"; };
+		AB000009 /* GameMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameMapView.swift; sourceTree = "<group>"; };
+		AB000010 /* Game.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
+		AB000011 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
+		AB000012 /* Message.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Message.swift; sourceTree = "<group>"; };
+		AB000013 /* GameViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewModel.swift; sourceTree = "<group>"; };
+		AB000014 /* ChatViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModel.swift; sourceTree = "<group>"; };
+		AB000015 /* LocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationService.swift; sourceTree = "<group>"; };
+		AB000016 /* HapticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticsService.swift; sourceTree = "<group>"; };
+		AB000017 /* SoundService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundService.swift; sourceTree = "<group>"; };
+		AB000020 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AB000021 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AB000030 /* NetworkMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMessage.swift; sourceTree = "<group>"; };
+		AB000032 /* QRCodeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeService.swift; sourceTree = "<group>"; };
+		AB000033 /* QRCodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeView.swift; sourceTree = "<group>"; };
+		AB000034 /* AppCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCoordinator.swift; sourceTree = "<group>"; };
+		AB000035 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		AB000036 /* HostLobbyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostLobbyView.swift; sourceTree = "<group>"; };
+		AB000037 /* JoinLobbyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoinLobbyView.swift; sourceTree = "<group>"; };
+		AB000038 /* BoundarySetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoundarySetupView.swift; sourceTree = "<group>"; };
+		AB000039 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		AB000040 /* QRCodeScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeScannerView.swift; sourceTree = "<group>"; };
+		AB000041 /* SessionRecoveryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionRecoveryStore.swift; sourceTree = "<group>"; };
+		AC000001 /* HideAndSeek.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HideAndSeek.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AD000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AE000001 = {
+			isa = PBXGroup;
+			children = (
+				AE000002 /* HideAndSeek */,
+				AE000099 /* Products */,
+				097FE19C3005A2FE0016B54E /* RealtimeTransport.swift */,
+				097FE19D3005A4F80016B54E /* GameKitService.swift */,
+			);
+			sourceTree = "<group>";
+		};
+		AE000002 /* HideAndSeek */ = {
+			isa = PBXGroup;
+			children = (
+				AB000001 /* HideAndSeekApp.swift */,
+				097FE1A03005A6B00016B54E /* HideAndSeek.entitlements */,
+				AB000021 /* Info.plist */,
+				AB000039 /* PrivacyInfo.xcprivacy */,
+				AB000020 /* Assets.xcassets */,
+				098A6ED62F98A67100A2990D /* seek.icon */,
+				AE000003 /* Models */,
+				AE000004 /* Views */,
+				AE000006 /* ViewModels */,
+				AE000007 /* Services */,
+			);
+			path = HideAndSeek;
+			sourceTree = "<group>";
+		};
+		AE000003 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				AB000010 /* Game.swift */,
+				AB000011 /* Player.swift */,
+				AB000012 /* Message.swift */,
+				AB000030 /* NetworkMessage.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		AE000004 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				AB000035 /* WelcomeView.swift */,
+				AB000036 /* HostLobbyView.swift */,
+				AB000037 /* JoinLobbyView.swift */,
+				AB000038 /* BoundarySetupView.swift */,
+				AB000002 /* ContentView.swift */,
+				AB000003 /* FindView.swift */,
+				AB000004 /* FullMapView.swift */,
+				AB000005 /* ChatView.swift */,
+				AB000006 /* SettingsView.swift */,
+				AE000005 /* Components */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		AE000005 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				AB000007 /* PlayerBubbleView.swift */,
+				AB000008 /* PulseRingView.swift */,
+				AB000009 /* GameMapView.swift */,
+				AB000033 /* QRCodeView.swift */,
+				AB000040 /* QRCodeScannerView.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		AE000006 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				AB000034 /* AppCoordinator.swift */,
+				AB000013 /* GameViewModel.swift */,
+				AB000014 /* ChatViewModel.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		AE000007 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				AB000015 /* LocationService.swift */,
+				AB000016 /* HapticsService.swift */,
+				AB000017 /* SoundService.swift */,
+				AB000032 /* QRCodeService.swift */,
+				AB000041 /* SessionRecoveryStore.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		AE000099 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AC000001 /* HideAndSeek.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AF000001 /* HideAndSeek */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1000001 /* Build configuration list for PBXNativeTarget "HideAndSeek" */;
+			buildPhases = (
+				AF000002 /* Sources */,
+				AD000001 /* Frameworks */,
+				AF000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			name = HideAndSeek;
+			productName = HideAndSeek;
+			productReference = AC000001 /* HideAndSeek.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B0000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 2640;
+				TargetAttributes = {
+					AF000001 = {
+						CreatedOnToolsVersion = 16.0;
+						SystemCapabilities = {
+							com.apple.GameCenter = {
+								enabled = 1;
+							};
+						};
+					};
+				};
+			};
+			buildConfigurationList = B1000002 /* Build configuration list for PBXProject "HideAndSeek" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = AE000001;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = AE000099 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AF000001 /* HideAndSeek */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AF000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+				AA000020 /* Assets.xcassets in Resources */,
+				098A6ED72F98A67100A2990D /* seek.icon in Resources */,
+				AA000039 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AF000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+				097FE19E3005A6B00016B54E /* RealtimeTransport.swift in Sources */,
+				097FE19F3005A6B00016B54E /* GameKitService.swift in Sources */,
+				AA000001 /* HideAndSeekApp.swift in Sources */,
+				AA000002 /* ContentView.swift in Sources */,
+				AA000003 /* FindView.swift in Sources */,
+				AA000004 /* FullMapView.swift in Sources */,
+				AA000005 /* ChatView.swift in Sources */,
+				AA000006 /* SettingsView.swift in Sources */,
+				AA000007 /* PlayerBubbleView.swift in Sources */,
+				AA000008 /* PulseRingView.swift in Sources */,
+				AA000009 /* GameMapView.swift in Sources */,
+				AA000010 /* Game.swift in Sources */,
+				AA000011 /* Player.swift in Sources */,
+				AA000012 /* Message.swift in Sources */,
+				AA000013 /* GameViewModel.swift in Sources */,
+				AA000014 /* ChatViewModel.swift in Sources */,
+				AA000015 /* LocationService.swift in Sources */,
+				AA000016 /* HapticsService.swift in Sources */,
+				AA000017 /* SoundService.swift in Sources */,
+				AA000030 /* NetworkMessage.swift in Sources */,
+				AA000032 /* QRCodeService.swift in Sources */,
+				AA000033 /* QRCodeView.swift in Sources */,
+				AA000034 /* AppCoordinator.swift in Sources */,
+				AA000035 /* WelcomeView.swift in Sources */,
+				AA000036 /* HostLobbyView.swift in Sources */,
+				AA000037 /* JoinLobbyView.swift in Sources */,
+				AA000038 /* BoundarySetupView.swift in Sources */,
+				AA000040 /* QRCodeScannerView.swift in Sources */,
+				AA000041 /* SessionRecoveryStore.swift in Sources */,
+			);
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		B2000001 /* Debug configuration for PBXProject "HideAndSeek" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 84URFQ3GPW;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		B2000002 /* Release configuration for PBXProject "HideAndSeek" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 84URFQ3GPW;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		B2000003 /* Debug configuration for PBXNativeTarget "HideAndSeek" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = seek;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = HideAndSeek/HideAndSeek.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84URFQ3GPW;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HideAndSeek/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Hide & Seek";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Hide & Seek uses your camera only to scan a friend's game QR code.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "During an active game, Hide & Seek continues sharing your precise location with the game host while the app is in the background or the screen is off.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Hide & Seek shares your precise location with the game host to calculate proximity and enforce the play area.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIApplicationSupportsMultipleScenes = NO;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = hideandseek.themullers.org;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B2000004 /* Release configuration for PBXNativeTarget "HideAndSeek" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = seek;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = HideAndSeek/HideAndSeek.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 84URFQ3GPW;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HideAndSeek/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Hide & Seek";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Hide & Seek uses your camera only to scan a friend's game QR code.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "During an active game, Hide & Seek continues sharing your precise location with the game host while the app is in the background or the screen is off.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Hide & Seek shares your precise location with the game host to calculate proximity and enforce the play area.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIApplicationSupportsMultipleScenes = NO;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = hideandseek.themullers.org;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B1000001 /* Build configuration list for PBXNativeTarget "HideAndSeek" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2000003 /* Debug configuration for PBXNativeTarget "HideAndSeek" */,
+				B2000004 /* Release configuration for PBXNativeTarget "HideAndSeek" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		B1000002 /* Build configuration list for PBXProject "HideAndSeek" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2000001 /* Debug configuration for PBXProject "HideAndSeek" */,
+				B2000002 /* Release configuration for PBXProject "HideAndSeek" */,
+			);
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B0000001 /* Project object */;
+}

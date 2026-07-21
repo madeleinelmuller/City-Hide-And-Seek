@@ -9,7 +9,7 @@
 /* Begin PBXBuildFile section */
 		097FE19E3005A6B00016B54E /* RealtimeTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 097FE19C3005A2FE0016B54E /* RealtimeTransport.swift */; };
 		097FE19F3005A6B00016B54E /* GameKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 097FE19D3005A4F80016B54E /* GameKitService.swift */; };
-		098A6ED72F98A67100A2990D /* seek.icon in Resources */ = {isa = PBXBuildFile; fileRef = 098A6ED62F98A67100A2990D /* seek.icon */; };
+		098A6ED72F98A67100A2990D /* seek2.icon in Resources */ = {isa = PBXBuildFile; fileRef = 098A6ED62F98A67100A2990D /* seek2.icon */; };
 		AA000001 /* HideAndSeekApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000001 /* HideAndSeekApp.swift */; };
 		AA000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000002 /* ContentView.swift */; };
 		AA000003 /* FindView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000003 /* FindView.swift */; };
@@ -45,7 +45,7 @@
 		097FE19C3005A2FE0016B54E /* RealtimeTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeTransport.swift; sourceTree = "<group>"; };
 		097FE19D3005A4F80016B54E /* GameKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameKitService.swift; sourceTree = "<group>"; };
 		097FE1A03005A6B00016B54E /* HideAndSeek.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HideAndSeek.entitlements; sourceTree = "<group>"; };
-		098A6ED62F98A67100A2990D /* seek.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = seek.icon; sourceTree = "<group>"; };
+		098A6ED62F98A67100A2990D /* seek2.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = seek2.icon; sourceTree = "<group>"; };
 		AB000001 /* HideAndSeekApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HideAndSeekApp.swift; sourceTree = "<group>"; };
 		AB000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		AB000003 /* FindView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindView.swift; sourceTree = "<group>"; };
@@ -106,7 +106,7 @@
 				AB000021 /* Info.plist */,
 				AB000039 /* PrivacyInfo.xcprivacy */,
 				AB000020 /* Assets.xcassets */,
-				098A6ED62F98A67100A2990D /* seek.icon */,
+				098A6ED62F98A67100A2990D /* seek2.icon */,
 				AE000003 /* Models */,
 				AE000004 /* Views */,
 				AE000006 /* ViewModels */,
@@ -246,7 +246,7 @@
 			isa = PBXResourcesBuildPhase;
 			files = (
 				AA000020 /* Assets.xcassets in Resources */,
-				098A6ED72F98A67100A2990D /* seek.icon in Resources */,
+				098A6ED72F98A67100A2990D /* seek2.icon in Resources */,
 				AA000039 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 		};
@@ -414,11 +414,11 @@
 		B2000003 /* Debug configuration for PBXNativeTarget "HideAndSeek" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = seek;
+				ASSETCATALOG_COMPILER_APPICON_NAME = seek2;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = HideAndSeek/HideAndSeek.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 84URFQ3GPW;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HideAndSeek/Info.plist;
@@ -449,11 +449,11 @@
 		B2000004 /* Release configuration for PBXNativeTarget "HideAndSeek" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = seek;
+				ASSETCATALOG_COMPILER_APPICON_NAME = seek2;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = HideAndSeek/HideAndSeek.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 84URFQ3GPW;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HideAndSeek/Info.plist;

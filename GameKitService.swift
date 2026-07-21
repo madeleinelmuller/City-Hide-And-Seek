@@ -481,7 +481,7 @@ final class GameKitService: NSObject, RealtimeTransport {
         matchmakingInFlight = false
 
         if let error {
-            scheduleReconnect(reason: "Game Center couldn’t connect: \(error.localizedDescription)")
+            scheduleReconnect(reason: matchmakingFailureMessage(for: error))
             return
         }
         guard let match else {
@@ -611,6 +611,22 @@ final class GameKitService: NSObject, RealtimeTransport {
             self.reconnectTask = nil
             self.beginAuthenticationIfNeeded()
         }
+    }
+
+    /// A Game Center sign-in sheet only proves that the device account can
+    /// authenticate. It does not prove this bundle ID has a live Game Center
+    /// game record in the same environment as the other device. Preserve the
+    /// NSError domain/code in the on-device status so a configuration failure
+    /// is distinguishable from a momentary matchmaking timeout.
+    private func matchmakingFailureMessage(for error: Error) -> String {
+        let error = error as NSError
+        let diagnostic = "\(error.domain) \(error.code)"
+
+        if error.domain == "GKErrorDomain" {
+            return "Game Center couldn’t create this match (\(diagnostic)): \(error.localizedDescription). Verify Game Center is enabled for this app’s bundle ID in App Store Connect and that both devices run the same TestFlight/App Store environment."
+        }
+
+        return "Game Center couldn’t connect (\(diagnostic)): \(error.localizedDescription)"
     }
 
     private func networkPathDidChange(isAvailable: Bool) {

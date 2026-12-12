@@ -1,9 +1,15 @@
 import SwiftUI
+import UIKit
 
 @main
 struct HideAndSeekApp: App {
     @State private var game = Session()
     @Environment(\.scenePhase) private var scenePhase
+
+    private var preventLock: Bool {
+        scenePhase == .active && game.keepAwake && game.room?.active == true
+            && game.player?.foundAt == nil && (game.room?.endsAt ?? .distantPast) > game.now
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -22,6 +28,9 @@ struct HideAndSeekApp: App {
             .tint(Color.signal)
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { game.resume() }
+            }
+            .onChange(of: preventLock, initial: true) { _, enabled in
+                UIApplication.shared.isIdleTimerDisabled = enabled
             }
             .alert(
                 "Hide & Seek",

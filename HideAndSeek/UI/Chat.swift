@@ -1,14 +1,22 @@
 import SwiftUI
 
+@MainActor
 struct RoomChat: View {
     let game: Session
+
+    private struct Draft {
+        var text = ""
+        var isQuickReply = false
+    }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var teamOnly = false
-    @State private var roomDraft = ""
-    @State private var teamDraft = ""
+    @State private var roomDraft = Draft()
+    @State private var teamDraft = Draft()
     @State private var selected: Post?
+    @State private var unreadElsewhere = false
+    @FocusState private var typing: Bool
 
     var body: some View {
         NavigationStack {
@@ -36,6 +44,12 @@ struct RoomChat: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }
+                        .accessibilityIdentifier("chat.close")
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { typing = false }
+                        .accessibilityLabel("Hide keyboard")
                 }
                 if let room = game.room, game.player?.canChat == true, !game.blocked.isEmpty {
                     ToolbarItem(placement: .primaryAction) {
@@ -43,7 +57,7 @@ struct RoomChat: View {
                             ForEach(game.blocked.sorted(), id: \.self) { id in
                                 let name = room.player(id)?.name ?? room.posts.last(where: { $0.sender == id })?.name
                                 Button("Unblock \(name ?? "former player")") {
-                                    if game.blocked.contains(id) { game.block(id) }
+                                    if game.player?.canChat == true, game.blocked.contains(id) { game.block(id) }
                                 }
                             }
                         }
@@ -54,21 +68,20 @@ struct RoomChat: View {
         .fontDesign(.rounded)
         .foregroundStyle(Color.typeInk)
         .tint(Color.signal)
+        .onChange(of: game.player?.canChat) {
+            typing = false
+            selected = nil
+            teamOnly = false
+            roomDraft = Draft()
+            teamDraft = Draft()
+            unreadElsewhere = false
+        }
     }
 
     private func conversation(_ room: Room, _ player: Player) -> some View {
         let team: Team? = room.active && teamOnly ? player.team : nil
         let posts = room.posts.filter { $0.team == team && !game.blocked.contains($0.sender) }
         return VStack(spacing: 0) {
-            if room.active {
-                Picker("Send to", selection: $teamOnly) {
-                    Text("Everyone").tag(false)
-                    Text("My team").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-            }
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 14) {
@@ -97,16 +110,41 @@ struct RoomChat: View {
                 .onChange(of: posts.last?.id) {
                     proxy.scrollTo("latest", anchor: .bottom)
                 }
+                .onChange(of: typing) {
+                    if typing { proxy.scrollTo("latest", anchor: .bottom) }
+                }
             }
-            composer(team: team)
+            Divider()
+            if room.active {
+                HStack(spacing: 8) {
+                    channelButton(nil)
+                    channelButton(player.team)
+                }
+                .padding(.horizontal)
+                .padding(.top, 8)
+            }
+            composer(team: team, player: player, phase: room.phase(at: game.now))
         }
-        .onChange(of: room.active) {
+        .onChange(of: room.active ? player.team : nil) {
+            typing = false
             teamOnly = false
-            teamDraft = ""
+            teamDraft = Draft()
+            unreadElsewhere = false
             selected = nil
         }
+        .onChange(of: room.posts.last?.id) {
+            guard room.active, let post = room.posts.last,
+                post.sender != player.id, !game.blocked.contains(post.sender),
+                post.team == nil || post.team == player.team, post.team != team
+            else { return }
+            unreadElsewhere = true
+        }
         .onChange(of: room.host) { selected = nil }
-        .onChange(of: teamOnly) { selected = nil }
+        .onChange(of: teamOnly) {
+            typing = false
+            unreadElsewhere = false
+            selected = nil
+        }
         .confirmationDialog(
             selected?.name ?? "Message options",
             isPresented: Binding(
@@ -114,7 +152,8 @@ struct RoomChat: View {
             ), titleVisibility: .visible, presenting: selected
         ) { post in
             Button("Block messages", role: .destructive) {
-                guard post.sender != game.me, !game.blocked.contains(post.sender) else { return }
+                guard game.player?.canChat == true, post.sender != game.me, !game.blocked.contains(post.sender)
+                else { return }
                 game.block(post.sender)
             }
             if canReport(post) {
@@ -127,6 +166,34 @@ struct RoomChat: View {
         } message: { post in
             Text(disclosure(post))
         }
+    }
+
+    private func channelButton(_ team: Team?) -> some View {
+        let isTeam = team != nil
+        let active = isTeam == teamOnly
+        let title = team.map { "\($0.title)s" } ?? "Everyone"
+        return Button {
+            teamOnly = isTeam
+        } label: {
+            HStack(spacing: 5) {
+                if active {
+                    Image(systemName: "checkmark")
+                } else if unreadElsewhere {
+                    Image(systemName: "bubble.left.fill").foregroundStyle(Color.warningInk)
+                }
+                Text(title)
+            }
+            .font(.subheadline.weight(.black))
+            .foregroundStyle(active ? Color.ink : Color.typeInk)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .framed(16, fill: active ? .mintSky : .panel)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isTeam ? "My team, \(title)" : title)
+        .accessibilityValue(!active && unreadElsewhere ? "New messages" : "")
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityIdentifier(isTeam ? "chat.channel.team" : "chat.channel.room")
     }
 
     private func canReport(_ post: Post) -> Bool {
@@ -165,8 +232,10 @@ struct RoomChat: View {
                         HStack { byline(post, mine: mine) }
                         VStack(alignment: .leading) { byline(post, mine: mine) }
                     }
+                    .accessibilityElement(children: .combine)
                     if !mine {
                         Button {
+                            typing = false
                             selected = post
                         } label: {
                             Image(systemName: "ellipsis")
@@ -175,6 +244,7 @@ struct RoomChat: View {
                                 .contentShape(Rectangle())
                         }
                         .accessibilityLabel("Message options for \(post.name)")
+                        .accessibilityHint(canReport(post) ? "Block or report this player" : "Block this player")
                     }
                 }
                 Text(verbatim: post.text)
@@ -197,18 +267,69 @@ struct RoomChat: View {
             .foregroundStyle(Color.typeInk.opacity(0.75))
     }
 
-    private func composer(team: Team?) -> some View {
+    private func replies(team: Team?, player: Player, phase: Phase) -> [String] {
+        switch phase {
+        case .lobby:
+            return ["On my way!", "I’m here!", "One minute", "Where do we meet?"]
+        case .finished:
+            return ["Good game!", "Rematch?", "Let’s regroup", "Thanks!"]
+        case .hide, .seek:
+            switch team {
+            case nil:
+                return ["All good?", "Need a break", "Got it!", "Let’s regroup"]
+            case .seeker:
+                return ["I’ll go left", "I’ll go right", "Split up?", "On my way!"]
+            case .hider:
+                if player.foundAt != nil { return ["I got caught!", "Good luck!", "Nice spot!"] }
+                return ["I’m hidden", "Moving now", "Stay low!", "All clear"]
+            }
+        }
+    }
+
+    private func quickReplies(_ options: [String], draft: Binding<Draft>) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(Array(options.enumerated()), id: \.element) { index, reply in
+                    let picked = draft.wrappedValue.text == reply
+                    Button {
+                        guard game.player?.canChat == true,
+                            draft.wrappedValue.text.isEmpty || draft.wrappedValue.isQuickReply
+                        else { return }
+                        draft.wrappedValue = picked ? Draft() : Draft(text: reply, isQuickReply: true)
+                    } label: {
+                        Text(reply)
+                            .font(.subheadline.bold())
+                            .foregroundStyle(picked ? Color.ink : Color.typeInk)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(picked ? Color.mintSky : Color.mintSky.opacity(0.18), in: Capsule())
+                            .overlay { Capsule().strokeBorder(Color.signal, lineWidth: 1.5) }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(picked ? .isSelected : [])
+                    .accessibilityHint(picked ? "Clear this reply" : "Fills the message field. Tap Send to share.")
+                    .accessibilityIdentifier("chat.reply.\(index)")
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+
+    private func composer(team: Team?, player: Player, phase: Phase) -> some View {
         let draft = team == nil ? $roomDraft : $teamDraft
-        let text = draft.wrappedValue.replacingOccurrences(of: "\n", with: " ")
+        let text = draft.wrappedValue.text.replacingOccurrences(of: "\n", with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let tooLong = text.count > 280 || text.utf8.count > 560
         let disabled = tooLong || Player.clean(text, limit: 280).isEmpty || game.error != nil
         return VStack(spacing: 8) {
-            Divider()
             if let error = game.error {
                 HStack {
                     Text(error).font(.footnote.bold()).foregroundStyle(Color.warningInk)
-                    Button("Dismiss") { game.error = nil }
+                    Button("Dismiss") { game.error = nil }.frame(minHeight: 44)
                 }
             }
             if game.offline || game.pending > 0 {
@@ -222,35 +343,57 @@ struct RoomChat: View {
                 )
                 .font(.footnote.bold())
                 .foregroundStyle(Color.warningInk)
+            } else if text.count >= 240 {
+                Text("\(280 - text.count) characters left")
+                    .font(.footnote.bold().monospacedDigit())
+            }
+            if !typing, draft.wrappedValue.text.isEmpty || draft.wrappedValue.isQuickReply, game.error == nil {
+                quickReplies(replies(team: team, player: player, phase: phase), draft: draft)
+                    .id(team)
             }
             HStack(alignment: .bottom, spacing: 10) {
-                TextField(team == nil ? "Message everyone" : "Message my team", text: draft, axis: .vertical)
+                TextField(team == nil ? "Message everyone" : "Message my team", text: draft.text, axis: .vertical)
                     .id(team)
+                    .focused($typing)
+                    .onChange(of: typing) {
+                        if typing { draft.isQuickReply.wrappedValue = false }
+                    }
                     .lineLimit(1...(typeSize.isAccessibilitySize ? 2 : 4))
                     .padding(12)
+                    .frame(minHeight: 48)
                     .framed(20)
+                    .accessibilityIdentifier("chat.input")
                 Button {
-                    guard !disabled, game.player?.canChat == true,
+                    guard !disabled, game.error == nil, game.player?.canChat == true, teamOnly == (team != nil),
                         team == nil || (game.room?.active == true && game.player?.team == team)
                     else { return }
                     game.perform(.post(text, teamOnly: team != nil))
-                    if game.error == nil { draft.wrappedValue = "" }
+                    if game.error == nil {
+                        draft.wrappedValue = Draft()
+                        typing = false
+                    }
                 } label: {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 20, weight: .black))
-                        .foregroundStyle(Color.ink)
-                        .frame(width: 46, height: 46)
-                        .background(Color.volt, in: Circle())
-                        .overlay { Circle().strokeBorder(Color.ink, lineWidth: 2) }
+                    HStack(spacing: 5) {
+                        if !typeSize.isAccessibilitySize { Text("Send") }
+                        Image(systemName: "arrow.up")
+                    }
+                    .font(.headline.weight(.black))
+                    .foregroundStyle(Color.ink)
+                    .padding(.horizontal, 14)
+                    .frame(minWidth: 48, minHeight: 48)
+                    .background(Color.volt, in: Capsule())
+                    .overlay { Capsule().strokeBorder(Color.ink, lineWidth: 2) }
+                    .fixedSize()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(team == nil ? "Send to everyone" : "Send to my team")
+                .accessibilityIdentifier("chat.send")
                 .disabled(disabled)
-                .opacity(disabled ? 0.45 : 1)
+                .opacity(disabled ? 0.55 : 1)
             }
         }
         .padding(.horizontal)
-        .padding(.bottom, 10)
+        .padding(.vertical, 8)
     }
 
     private var queueStatus: String {

@@ -40,8 +40,14 @@ struct MatchView: View {
                 Scoreboard(game: game, room: room) { confirmLeave = true }
             }
         }
-        .sensoryFeedback(.success, trigger: room.outcome)
-        .sensoryFeedback(.impact(weight: .medium), trigger: room.hidden.count)
+        .sensoryFeedback(.success, trigger: room.outcome) { _, result in game.haptics && result != nil }
+        .sensoryFeedback(.impact(weight: .medium), trigger: room.hidden.count) { old, new in
+            game.haptics && room.active && new < old
+        }
+        .sensoryFeedback(.start, trigger: game.phase) { _, new in game.haptics && new == .seek }
+        .sensoryFeedback(.selection, trigger: game.radar.pingAt) { _, date in
+            game.haptics && date != nil && !game.radar.ranges.isEmpty
+        }
         .sheet(item: $sheet, onDismiss: { game.editorClosed() }) { selected in
             switch selected {
             case .chat:
@@ -63,16 +69,26 @@ struct MatchView: View {
             Button("Leave room", role: .destructive) { game.leave() }
         } message: {
             Text(
-                game.awaitingResult > 0
-                    ? "Some players haven’t received the result yet. Leaving now could prevent them from catching up."
-                    : "This clears the room on this iPhone.")
+                game.practicing
+                    ? "This ends practice. Any saved multiplayer room stays on this phone."
+                    : game.awaitingResult > 0
+                        ? "Some players haven’t received the result yet. Leaving now could prevent them from catching up."
+                        : "This clears the room on this iPhone.")
         }
     }
 
     private var toolbar: some View {
         HStack(spacing: 10) {
+            if !room.active || game.practicing {
+                RoundTool(label: game.practicing ? "Exit practice" : "Leave room", icon: "chevron.left") {
+                    confirmLeave = true
+                }
+                .accessibilityIdentifier("room.exit")
+            }
             if game.practicing {
-                Stamp(title: "Practice", color: .mintSky)
+                Stamp(title: room.round == 1 ? "Practice" : "Practice · \(room.round)", color: .mintSky)
+            } else if !room.active {
+                Text(game.phase == .lobby ? "Lobby" : "Results").font(.title2.weight(.black))
             } else {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("ROUND \(room.round)").font(.caption2.weight(.black)).tracking(1)
@@ -82,11 +98,13 @@ struct MatchView: View {
             }
             Spacer()
             RoundTool(label: "Room chat", icon: "bubble.left.fill") { sheet = .chat }
+                .accessibilityIdentifier("room.chat")
                 .overlay(alignment: .topTrailing) {
                     if seen != latest && latest != nil { dot }
                 }
                 .accessibilityValue(seen != latest && latest != nil ? "Unread" : "")
             RoundTool(label: "Game controls", icon: "slider.horizontal.3") { sheet = .controls }
+                .accessibilityIdentifier("room.controls")
                 .overlay(alignment: .topTrailing) {
                     if !room.reports.isEmpty { dot }
                 }
@@ -107,81 +125,133 @@ private struct Lobby: View {
     let zone: () -> Void
     let rules: () -> Void
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var readyCount: Int { room.players.filter { $0.online && $0.ready }.count }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if game.practicing {
-                    Headline("Practice lobby")
-                    Text(
-                        "You’re playing with three simulated friends in Central Park. No GPS needed. Pick a team or ready up to try a round."
-                    ).note()
-                } else {
-                    Button(action: invite) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Invite friends").font(.headline)
-                                Text(verbatim: room.code)
-                                    .font(.system(.largeTitle, design: .monospaced, weight: .black))
-                                    .tracking(2)
-                            }
-                            Spacer()
-                            Image(systemName: "qrcode")
-                                .font(.system(size: 48, weight: .bold))
-                        }
-                        .padding(18)
-                        .foregroundStyle(Color.ink)
-                        .framed(fill: .volt)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Show a scannable invite and sharing options")
-                    if game.isHost && room.players.count == 1 { Text(game.connection).note() }
-                }
+                if game.practicing { practice } else { invitation }
                 configuration
                 roster
+                if typeSize.isAccessibilitySize { startBar }
             }
             .padding(.horizontal, 18)
-            .padding(.vertical, 12)
+            .padding(.vertical, 10)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { startBar }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !typeSize.isAccessibilitySize {
+                startBar.padding(.horizontal, 18).padding(.vertical, 12)
+                    .background(Color.paper).overlay(alignment: .top) { Divider() }
+            }
+        }
+    }
+
+    private var practice: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Play as").font(.title2.weight(.black)).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 10) {
+                ForEach([Team.seeker, Team.hider], id: \.self) { role in
+                    let selected = role == player.team
+                    Button {
+                        guard !selected else { return }
+                        // Swap with a bot so both teams remain playable even after a rematch.
+                        if let other = room.players.first(where: { $0.team == role }) {
+                            game.perform(.team(other.id, player.team))
+                        }
+                        game.perform(.team(player.id, role))
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: role == .seeker ? "eye.fill" : "eye.slash.fill")
+                            Text(role.title)
+                            if selected { Image(systemName: "checkmark.circle.fill") }
+                        }
+                        .font(.headline)
+                        .foregroundStyle(selected ? Color.ink : Color.typeInk)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .framed(16, fill: selected ? (role == .seeker ? .volt : .mintSky) : .panel)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("practice.role.\(role.rawValue)")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            Text(
+                player.team == .seeker
+                    ? "Track two hiders in Central Park. Tap the map to move or try a practice catch. No GPS needed."
+                    : "Dodge the seekers in Central Park. Tap the map to move and stay hidden until time runs out. No GPS needed."
+            ).note()
+        }
+    }
+
+    private var invitation: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(action: invite) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Invite friends", systemImage: "square.and.arrow.up").font(.headline)
+                        Text(verbatim: room.code)
+                            .font(.system(.largeTitle, design: .monospaced, weight: .black))
+                            .tracking(2).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    Spacer()
+                    Image(systemName: "qrcode").font(.system(size: 46, weight: .bold))
+                }
+                .padding(18).foregroundStyle(Color.ink).framed(fill: .volt)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Show a scannable invite and sharing options")
+            if game.isHost && room.players.count == 1 { Text(game.connection).note() }
+        }
     }
 
     private var configuration: some View {
         VStack(spacing: 0) {
             Button(action: zone) {
-                HStack {
-                    Image(systemName: "map.fill").frame(width: 26)
-                    Text(room.zone == nil ? (game.isHost ? "Choose a play zone" : "Waiting for a zone") : "Play zone")
-                    Spacer()
-                    if let zone = room.zone { Text("~\(Int(zone.radius.rounded())) m").foregroundStyle(Color.signal) }
+                HStack(spacing: 12) {
+                    Image(systemName: "map.fill").frame(width: 24)
+                    Text(zoneTitle).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    if let zone = room.zone {
+                        Text("≈ \(Int(zone.radius.rounded())) m").foregroundStyle(Color.signal)
+                    }
                     Image(systemName: "chevron.right").font(.caption.bold())
-                }.padding(15).contentShape(Rectangle())
+                }.padding(14).contentShape(Rectangle())
             }
             .disabled(room.zone == nil && !game.isHost)
+            .accessibilityIdentifier("lobby.zone")
             Divider()
             Button(action: rules) {
-                HStack {
-                    Image(systemName: "timer").frame(width: 26)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(room.rules.minutes) min search")
-                        Text("\(room.rules.headStart)s to hide · Clues every \(room.rules.ping)s").note()
-                    }
-                    Spacer()
+                HStack(spacing: 12) {
+                    Image(systemName: "timer").frame(width: 24)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(
+                            "\(room.rules.template?.rawValue.capitalized ?? "Custom") · \(room.rules.minutes) min search"
+                        )
+                        Text("\(room.rules.headStart)s head start · Clues every \(room.rules.ping)s").note()
+                    }.multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.caption.bold())
-                }.padding(15).contentShape(Rectangle())
-            }
+                }.padding(14).contentShape(Rectangle())
+            }.accessibilityIdentifier("lobby.rules")
         }
-        .font(.headline)
-        .buttonStyle(.plain)
-        .framed()
+        .font(.headline).buttonStyle(.plain).framed()
+    }
+
+    private var zoneTitle: String {
+        if game.practicing { return "Central Park" }
+        if room.zone == nil { return game.isHost ? "Choose a play zone" : "Waiting for a zone" }
+        return game.isHost ? "Edit play zone" : "View play zone"
     }
 
     private var roster: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Players · \(room.players.count)/8").font(.title2.weight(.black))
+                Text("\(readyCount) of \(room.players.count) ready").font(.title2.weight(.black))
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
-                if game.isHost && room.players.count >= 2 {
+                if game.isHost && !game.practicing && room.players.count >= 2 {
                     Menu {
                         ForEach(1..<room.players.count, id: \.self) { count in
                             Button(count == 1 ? "1 seeker" : "\(count) seekers") { game.perform(.shuffle(count)) }
@@ -192,23 +262,38 @@ private struct Lobby: View {
                 }
             }
             ForEach(room.players) { member in
-                HStack(spacing: 10) {
-                    BadgeFace(player: member)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 3) {
-                            Text(member.id == player.id ? "\(member.name) (you)" : member.name)
+                let layout =
+                    typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 10))
+                layout {
+                    HStack(spacing: 10) {
+                        BadgeFace(player: member)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 4) {
+                                Text(
+                                    member.id == player.id && member.name != "You"
+                                        ? "\(member.name) (you)" : member.name
+                                )
                                 .font(.headline).lineLimit(2)
-                            if member.id == room.host {
-                                Image(systemName: "crown.fill").font(.caption).accessibilityLabel("Host")
+                                if member.id == room.host {
+                                    Image(systemName: "crown.fill").font(.caption).accessibilityLabel("Host")
+                                }
                             }
-                        }
-                        Text(!member.online ? "Offline" : member.ready ? "Ready" : "Not ready")
+                            HStack(spacing: 4) {
+                                if member.online && member.ready { Image(systemName: "checkmark.circle.fill") }
+                                Text(!member.online ? "Offline" : member.ready ? "Ready" : "Not ready")
+                                if let score = member.previousScore, score.wins > 0 {
+                                    Text("· \(score.wins)").accessibilityLabel("\(score.wins) wins")
+                                    Image(systemName: "trophy.fill").accessibilityHidden(true)
+                                }
+                            }
                             .font(.caption.bold())
                             .foregroundStyle(
                                 member.ready && member.online ? Color.signal : Color.typeInk.opacity(0.72))
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
-                    if game.isHost {
+                    if game.isHost && !game.practicing {
                         Button {
                             game.perform(.team(member.id, member.team.other))
                         } label: {
@@ -221,7 +306,9 @@ private struct Lobby: View {
                     }
                 }
             }
-            if game.isHost { Text("Tap a role to switch teams. Changes reset everyone’s ready status.").note() }
+            if game.isHost && !game.practicing {
+                Text("Tap a role to switch teams. Changes reset everyone’s ready status.").note()
+            }
         }
     }
 
@@ -229,12 +316,10 @@ private struct Lobby: View {
         HStack(spacing: 5) {
             Image(systemName: member.symbol)
             Text(member.team.title)
-            if game.isHost { Image(systemName: "arrow.left.arrow.right").font(.caption2) }
+            if game.isHost && !game.practicing { Image(systemName: "arrow.left.arrow.right").font(.caption2) }
         }
-        .font(.subheadline.bold())
-        .foregroundStyle(Color.ink)
-        .padding(.horizontal, 12)
-        .frame(minHeight: 44)
+        .font(.subheadline.bold()).foregroundStyle(Color.ink)
+        .padding(.horizontal, 12).frame(minHeight: game.isHost && !game.practicing ? 44 : 32)
         .background(member.team == .seeker ? Color.volt : Color.mintSky, in: Capsule())
         .overlay { Capsule().strokeBorder(Color.ink, lineWidth: 1.5) }
     }
@@ -279,9 +364,6 @@ private struct Lobby: View {
             }
         }
         .multilineTextAlignment(.center)
-        .padding(.horizontal, 18)
-        .padding(.top, 10)
-        .padding(.bottom, 14)
-        .background(Color.paper)
+        .padding(.bottom, 4)
     }
 }

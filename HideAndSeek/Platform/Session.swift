@@ -20,6 +20,15 @@ final class Session {
     private(set) var sharing = false
     private(set) var background = false
     private(set) var simulatedFix: Fix?
+    private(set) var steering = false
+    private(set) var catchRadius: Int?
+    private(set) var clues = ClueHistory()
+    var haptics = UserDefaults.standard.object(forKey: "com.hideandseek.haptics") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(haptics, forKey: "com.hideandseek.haptics") }
+    }
+    var keepAwake = UserDefaults.standard.bool(forKey: "com.hideandseek.keepAwake") {
+        didSet { UserDefaults.standard.set(keepAwake, forKey: "com.hideandseek.keepAwake") }
+    }
     var error: String?
     var sounds = UserDefaults.standard.object(forKey: "com.hideandseek.soundsEnabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(sounds, forKey: "com.hideandseek.soundsEnabled") }
@@ -109,6 +118,20 @@ final class Session {
         publish()
     }
 
+    func move(to point: Point) {
+        guard practicing, room?.active == true else { return }
+        now = Date()
+        practice?.move(to: point, now: now)
+        publish()
+    }
+
+    func step(north: Double, east: Double) {
+        guard practicing, room?.active == true else { return }
+        now = Date()
+        practice?.move(north: north, east: east, now: now)
+        publish()
+    }
+
     func perform(_ action: Action) {
         now = Date()
         if practicing { error = practice?.submit(action, now: now) } else { relay?.submit(action, now: now) }
@@ -153,13 +176,26 @@ final class Session {
         }
     }
 
+    func pauseSharing() {
+        guard !practicing, sharing, room?.active == true else { return }
+        sharing = false
+        background = false
+        syncGPS()
+        relay?.withdrawFix()
+        publish()
+    }
+
     func resumeSharing() {
-        guard room?.active == true else { return }
+        guard !practicing, room?.active == true, player?.foundAt == nil,
+            let end = room?.endsAt, end > Date()
+        else { return }
+        lastFix = .distantPast
         sharing = true
         syncGPS()
     }
 
     func setBackground(_ enabled: Bool) {
+        guard !practicing, sharing, room?.active == true else { return }
         background = enabled
         if enabled { gps.requestAlways() }
         if tracking { gps.start(background: enabled && room?.active == true) }
@@ -241,8 +277,18 @@ final class Session {
             }
         } else {
             simulatedFix = practice?.fix
+            steering = practice?.isSteering ?? false
+            catchRadius = practice?.catchRadius
         }
-        let fresh = practice?.radar ?? relay?.radar ?? Radar()
+        let live = practicing || sharing
+        let fresh = live ? (practice?.radar ?? relay?.radar ?? Radar()) : Radar()
+        if before?.host != state.host || before?.round != state.round || phase != .seek || offline || !live {
+            clues = ClueHistory()
+        } else {
+            var next = clues
+            next.observe(fresh, interval: state.rules.ping, now: now)
+            if clues != next { clues = next }
+        }
         if sounds && lastPhase != nil {
             if lastPhase != phase {
                 chime.play(phase == .finished ? .finish : .start)
@@ -301,6 +347,9 @@ final class Session {
         connecting = false
         checkingIn = false
         simulatedFix = nil
+        steering = false
+        catchRadius = nil
+        clues = ClueHistory()
         radar = Radar()
         stoppedSaving = false
         if !keepSave { discard() }

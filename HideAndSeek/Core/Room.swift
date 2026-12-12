@@ -31,6 +31,8 @@ struct Player: Codable, Equatable, Identifiable, Sendable {
     var ready = false
     var foundAt: Date?
     var foundBy: String?
+    // Only prior rounds. The current result is derived from the frozen standings.
+    var previousScore: SeriesScore?
 
     static func clean(_ raw: String, limit: Int = 24) -> String {
         let safe = raw.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
@@ -115,6 +117,9 @@ struct Room: Codable, Equatable, Sendable, Identifiable {
     var endsAt: Date?
     private(set) var outcome: Outcome?
     private(set) var standings: [Player] = []
+    // Retain catch attribution until the rematch, even if someone leaves mid-search.
+    // Older saved rounds did not track departures.
+    private(set) var earlyExits: [Player]?
     var posts: [Post] = []
     var reports: [Report] = []
     var recentPosts: [String: [Date]] = [:]
@@ -197,11 +202,17 @@ struct Room: Codable, Equatable, Sendable, Identifiable {
         revision += 1
     }
 
+    // A replacement host's clock can lag behind the previous host. Don't
+    // put new catches or the finish before a find we've already confirmed.
+    private func eventTime(_ date: Date) -> Date {
+        max(date, roundRoster.compactMap(\.foundAt).max() ?? date)
+    }
+
     private mutating func finish(_ result: Outcome, at end: Date) {
         // Leaving the results screen must not rewrite everyone else's scores.
         standings = players
         outcome = result
-        endsAt = end
+        endsAt = max(eventTime(end), searchAt?.addingTimeInterval(-Double(rules.headStart)) ?? end)
     }
 
     mutating func expire(at now: Date) {
@@ -261,13 +272,14 @@ struct Room: Codable, Equatable, Sendable, Identifiable {
             guard manages, lobby else { return refused }
             if let problem = startProblem { return problem }
             let start = now.addingTimeInterval(Double(rules.headStart))
+            earlyExits = []
             searchAt = start
             endsAt = start.addingTimeInterval(Double(rules.minutes * 60))
         case .catchPlayer(let target):
             guard phase(at: now) == .seek, actor.team == .seeker,
                 let i = players.firstIndex(where: { $0.id == target && $0.team == .hider && $0.foundAt == nil })
             else { return refused }
-            players[i].foundAt = now
+            players[i].foundAt = eventTime(now)
             players[i].foundBy = id
             if hidden.isEmpty { finish(.caught, at: now) }
         case .extend:
@@ -279,17 +291,20 @@ struct Room: Codable, Equatable, Sendable, Identifiable {
             guard manages, active else { return refused }
             finish(.stopped, at: now)
         case .rematch:
-            guard manages, outcome != nil else { return refused }
-            searchAt = nil
-            endsAt = nil
-            outcome = nil
-            standings.removeAll()
-            round += 1
+            guard manages, outcome != nil, round < 1_000_000 else { return refused }
+            let scores = series
             for i in players.indices {
+                players[i].previousScore = scores.first(where: { $0.id == players[i].id })?.score
                 players[i].foundAt = nil
                 players[i].foundBy = nil
                 players[i].team = players[i].team.other
             }
+            searchAt = nil
+            endsAt = nil
+            outcome = nil
+            standings.removeAll()
+            earlyExits = nil
+            round += 1
             changeTeams()
         case .post(let body, let teamOnly):
             let message = Player.clean(body, limit: 280)
@@ -331,6 +346,7 @@ struct Room: Codable, Equatable, Sendable, Identifiable {
     }
 
     private mutating func depart(_ target: String, at now: Date) {
+        if active, let player = player(target) { earlyExits?.append(player) }
         players.removeAll { $0.id == target }
         recentPosts[target] = nil
         if active && (seekers.isEmpty || hidden.isEmpty) {

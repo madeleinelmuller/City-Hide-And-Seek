@@ -20,7 +20,7 @@ struct Home: View {
                     header
                     Spacer(minLength: 20)
                     Text("HIDE & SEEK")
-                        .font(.system(size: titleSize, weight: .black).width(.compressed).italic())
+                        .font(.system(size: titleSize, weight: .black, design: .rounded))
                         .tracking(-1.8)
                         .lineLimit(1)
                         .minimumScaleFactor(0.36)
@@ -34,11 +34,13 @@ struct Home: View {
                     Button {
                         game.rehearse()
                     } label: {
-                        Label("Try a practice round", systemImage: "gamecontroller.fill")
-                            .font(.system(.subheadline, design: .rounded, weight: .bold))
-                            .frame(minHeight: 48)
+                        Label("Play solo practice", systemImage: "gamecontroller.fill")
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .padding(.horizontal, 17).frame(minHeight: 48)
+                            .background(Color.mintSky, in: Capsule())
+                            .overlay { Capsule().strokeBorder(Color.typeInk, lineWidth: 2) }
                     }
-                    .foregroundStyle(Color.signal)
+                    .foregroundStyle(Color.ink)
                     .accessibilityIdentifier("home.practice")
                 }
                 .padding(.horizontal, 21)
@@ -53,13 +55,30 @@ struct Home: View {
             if selection == .guide {
                 Guide()
             } else {
-                EntryForm(name: game.name, join: selection == .join, editing: selection == .profile) { name, input in
+                EntryForm(name: game.name, code: code, join: selection == .join, editing: selection == .profile) {
+                    name, input in
                     game.name = name
                     code = input
                     launch = selection
                     sheet = nil
                 }
+                .id(code)
             }
+        }
+        .onOpenURL { url in
+            guard let invite = Invitation(url.absoluteString) else {
+                game.error = "Check the invite with your host. You can also enter their six-character code."
+                return
+            }
+            if let saved = game.saved {
+                game.error =
+                    saved.room.code == invite.code
+                    ? "Use Resume to return to this room."
+                    : "You already have a saved room. Resume or forget it before opening another invite."
+                return
+            }
+            code = invite.code
+            sheet = .join
         }
         .confirmationDialog("Forget the saved room on this phone?", isPresented: $discard, titleVisibility: .visible)
         {
@@ -87,6 +106,7 @@ struct Home: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Edit your player name")
+            .accessibilityIdentifier("home.profile")
             Spacer()
             RoundTool(label: "How to play and privacy", icon: "questionmark") { sheet = .guide }
         }
@@ -119,7 +139,9 @@ struct Home: View {
                     Image(systemName: "arrow.up.right")
                 }
             }.buttonStyle(PlayButtonStyle())
+                .accessibilityIdentifier("home.host")
             Button {
+                code = ""
                 sheet = .join
             } label: {
                 HStack {
@@ -154,11 +176,12 @@ struct Home: View {
 
 private struct EntryForm: View {
     @State var name: String
+    @State var code: String
     let join: Bool
     let editing: Bool
     let submit: (String, String) -> Void
-    @State private var code = ""
     @State private var scanning = false
+    @State private var invalidPaste = false
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focus: Field?
     private enum Field { case name, code }
@@ -171,80 +194,128 @@ private struct EntryForm: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 18) {
                     Headline(editing ? "Your player name" : (join ? "Join a game" : "Host a game"))
-                    Text("Friends in the room will see this name.").note()
-                    TextField("Player name", text: $name)
-                        .accessibilityIdentifier("entry.name")
-                        .textContentType(.nickname)
-                        .font(.title3.bold())
-                        .focused($focus, equals: .name)
-                        .onChange(of: name) { _, value in name = String(value.prefix(24)) }
-                        .padding(16)
-                        .framed(15)
-                    if nickname.utf8.count > 96 { Text("Try a shorter name.").note() }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Player name").font(.headline)
+                            Spacer()
+                            Text("\(name.count)/24").note().monospacedDigit()
+                        }
+                        TextField("Your name", text: $name)
+                            .accessibilityIdentifier("entry.name")
+                            .textContentType(.nickname)
+                            .textInputAutocapitalization(.words)
+                            .autocorrectionDisabled()
+                            .font(.title3.bold())
+                            .focused($focus, equals: .name)
+                            .onChange(of: name) { _, value in name = String(value.prefix(24)) }
+                            .submitLabel(join ? .next : .done)
+                            .onSubmit { focus = join ? .code : nil }
+                            .padding(16).framed(15)
+                        Text(
+                            nickname.utf8.count > 96
+                                ? "Try a shorter name." : "Friends in this room will see your name."
+                        ).note()
+                    }
                     if join { codeEntry }
                     if !editing {
-                        Label(
-                            "Game Center connects your group over Wi-Fi or cellular. In a round, the host and teammates receive your precise location.",
-                            systemImage: "location.shield.fill"
-                        )
-                        .note()
-                        .padding(.vertical, 6)
+                        VStack(alignment: .leading, spacing: 9) {
+                            Label(
+                                join
+                                    ? "Check the code with the host before joining."
+                                    : "Share a private code with up to seven friends.",
+                                systemImage: "person.2.fill")
+                            Label(
+                                "Game Center connects your group. When playing, the host and your team receive your precise location.",
+                                systemImage: "location.fill")
+                        }.note()
                     }
-                    Button(editing ? "Save name" : (join ? "Join room" : "Create room")) {
-                        submit(nickname, RoomCode.parse(code) ?? "")
-                    }
-                    .buttonStyle(PlayButtonStyle())
-                    .disabled(!valid)
-                    .accessibilityIdentifier("entry.submit")
                 }
-                .padding(22)
+                .padding(.horizontal, 22).padding(.vertical, 12)
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button(editing ? "Save name" : (join ? "Join room" : "Create room")) {
+                    submit(nickname, RoomCode.parse(code) ?? "")
+                }
+                .buttonStyle(PlayButtonStyle())
+                .disabled(!valid)
+                .accessibilityIdentifier("entry.submit")
+                .padding(.horizontal, 22)
+                .padding(.vertical, 14)
+                .background(Color.paper)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color.paper)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { dismiss() }.accessibilityIdentifier("entry.cancel")
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        .onAppear { focus = name.isEmpty || editing ? .name : (join ? .code : nil) }
+        .onAppear { focus = name.isEmpty || editing ? .name : (join && code.isEmpty ? .code : nil) }
         .sheet(isPresented: $scanning) { ScanSheet { code = $0 } }
     }
 
     private var codeEntry: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Room code").font(.headline)
-            HStack(spacing: 12) {
-                TextField("6 digits or letters", text: $code)
-                    .font(.system(.title3, design: .monospaced, weight: .black))
-                    .minimumScaleFactor(0.64)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("entry.code")
-                    .keyboardType(.asciiCapable)
-                    .textInputAutocapitalization(.characters)
-                    .focused($focus, equals: .code)
-                    .onChange(of: code) { _, input in
-                        code = String(input.filter { $0.isASCII && !$0.isWhitespace }.uppercased().prefix(6))
-                    }
-                    .padding(16)
-                    .framed(15)
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("Room code").font(.headline)
+                Spacer()
                 Button {
                     focus = nil
                     scanning = true
                 } label: {
-                    Image(systemName: "qrcode.viewfinder")
-                        .font(.title.bold())
-                        .frame(width: 58, height: 58)
-                        .foregroundStyle(Color.ink)
-                        .framed(15, fill: .volt)
+                    Label("Scan", systemImage: "qrcode.viewfinder")
+                        .font(.headline).frame(minHeight: 44)
                 }
                 .accessibilityLabel("Scan an invite")
             }
-            if code.count == 6 && RoomCode.parse(code) == nil {
-                Text("Check the code. Rooms don’t use 0, 1, I or O.").note()
+            HStack {
+                TextField("ABC234", text: $code)
+                    .font(.system(.title, design: .monospaced, weight: .black))
+                    .tracking(4)
+                    .autocorrectionDisabled()
+                    .accessibilityLabel("Six-character room code")
+                    .accessibilityIdentifier("entry.code")
+                    .keyboardType(.asciiCapable)
+                    .textInputAutocapitalization(.characters)
+                    .focused($focus, equals: .code)
+                    .submitLabel(.done)
+                    .onSubmit { focus = nil }
+                    .onChange(of: code) { _, input in
+                        if input.isEmpty { return }
+                        invalidPaste = false
+                        if let parsed = Invitation.pastedCode(input) {
+                            code = parsed
+                        } else if input.utf8.count <= 32 {
+                            if input.allSatisfy(\.isASCII) { code = input.uppercased() }
+                        } else {
+                            code = ""
+                            invalidPaste = true
+                        }
+                    }
+                if !code.isEmpty {
+                    Button {
+                        code = ""
+                        focus = .code
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").font(.title2).frame(width: 44, height: 44)
+                    }.accessibilityLabel("Clear room code")
+                }
+            }.padding(.horizontal, 16).frame(minHeight: 62).framed(15)
+            if RoomCode.parse(code) != nil {
+                Label("Six characters entered", systemImage: "checkmark.circle.fill")
+                    .font(.footnote.bold()).foregroundStyle(Color.signal)
+            } else if invalidPaste {
+                Text("That invite didn’t match. Try entering the room code.").font(.footnote.bold()).foregroundStyle(
+                    Color.warningInk)
+            } else if code.count >= 6 || code.contains(where: { !RoomCode.alphabet.contains($0) }) {
+                Text("Check the six characters. Codes don’t use 0, 1, I or O.").font(.footnote.bold())
+                    .foregroundStyle(Color.warningInk)
+            } else {
+                Text("Type a code or paste your invitation.").note()
             }
         }
     }
@@ -273,6 +344,14 @@ struct Guide: View {
                         "4. Beat the clock",
                         "Seekers win by finding every hider. If anyone stays hidden when time runs out, the hiders win. The host can swap teams for another round."
                     )
+                    item(
+                        "Practice on your phone",
+                        "No GPS is needed. Try the demo catches or tap the map to move. Steer closer to a hider until the clue reads 20 m or less. As a hider, keep moving away from the seeker."
+                    )
+                    item(
+                        "Series scores",
+                        "A completed round gives every remaining player on the winning team a win. Finds and escapes count individually. Stopped rounds don’t count. Scores stay in this room."
+                    )
                     Headline("Privacy & safety")
                     item(
                         "Protect the code",
@@ -280,7 +359,7 @@ struct Guide: View {
                     )
                     item(
                         "Location",
-                        "The saved play zone is visible to everyone. During play, the host’s phone processes active players’ precise locations. Teammates see one another on the map. Opponents see approximate ranges. A found player stops sharing. Background sharing is optional. Leave the room to stop."
+                        "The saved play zone is visible to everyone. During play, the host’s phone processes active players’ precise locations. Teammates see one another on the map. Opponents see approximate ranges. A found player stops sharing. Pause sharing in Game controls. Background sharing is optional. Map searches use Apple Maps."
                     )
                     item(
                         "Chat and reports",
@@ -288,7 +367,7 @@ struct Guide: View {
                     )
                     item(
                         "On this phone",
-                        "Your name and sound preference stay on this device. A recovery copy includes the room, play zone and recent chat, without live GPS fixes. Leave or forget the room to erase the copy. A device key in Keychain lets you reconnect."
+                        "Your name and play preferences stay on this device. A recovery copy includes the room, play zone and recent chat, without live GPS fixes. Leave or forget the room to erase the copy. A device key in Keychain lets you reconnect."
                     )
                 }
                 .padding(22)

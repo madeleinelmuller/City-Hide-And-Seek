@@ -7,6 +7,7 @@ import VisionKit
 
 struct InviteSheet: View {
     let code: String
+    @AppStorage("com.hideandseek.haptics") private var haptics = true
     @Environment(\.dismiss) private var dismiss
     @State private var qrImage: CGImage?
     @State private var copied = false
@@ -16,8 +17,8 @@ struct InviteSheet: View {
             ScrollView {
                 VStack(spacing: 18) {
                     pass
-                    ShareLink(item: code, subject: Text("Hide & Seek room code")) {
-                        Label("Share code", systemImage: "square.and.arrow.up")
+                    ShareLink(item: Invitation(code)?.message ?? code, subject: Text("Hide & Seek invite")) {
+                        Label("Share invite", systemImage: "square.and.arrow.up")
                     }
                     .buttonStyle(PlayButtonStyle())
 
@@ -33,7 +34,7 @@ struct InviteSheet: View {
                         .frame(minHeight: 44)
                     }
                     .foregroundStyle(Color.signal)
-                    .sensoryFeedback(.success, trigger: copied) { _, new in new }
+                    .sensoryFeedback(.success, trigger: copied) { _, new in haptics && new }
                     .task(id: copied) {
                         guard copied else { return }
                         try? await Task.sleep(for: .seconds(2))
@@ -110,7 +111,7 @@ struct InviteSheet: View {
 
     private static func render(_ code: String) -> CGImage? {
         let generator = CIFilter.qrCodeGenerator()
-        generator.message = Data(code.utf8)
+        generator.message = Data((Invitation(code)?.link ?? code).utf8)
         generator.correctionLevel = "M"
         guard let output = generator.outputImage else { return nil }
         let scaled = output.transformed(by: CGAffineTransform(scaleX: 16, y: 16))
@@ -120,6 +121,7 @@ struct InviteSheet: View {
 
 struct ScanSheet: View {
     let onCode: (String) -> Void
+    @AppStorage("com.hideandseek.haptics") private var haptics = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -160,7 +162,7 @@ struct ScanSheet: View {
             }
         }
         .task(id: scenePhase) { await checkCamera() }
-        .sensoryFeedback(.success, trigger: found)
+        .sensoryFeedback(.success, trigger: found) { _, new in haptics && new != nil }
         .task(id: found) {
             guard let found else { return }
             try? await Task.sleep(for: .milliseconds(400))
@@ -271,7 +273,7 @@ private struct RoomScanner: UIViewControllerRepresentable {
         ) {
             guard scanner.isScanning else { return }
             for case .barcode(let barcode) in items {
-                if let raw = barcode.payloadStringValue, let code = RoomCode.parse(raw) {
+                if let raw = barcode.payloadStringValue, let code = Invitation(raw)?.code {
                     scanner.stopScanning()
                     parent.result(code)
                     return

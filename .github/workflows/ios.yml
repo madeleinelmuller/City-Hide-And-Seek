@@ -22,7 +22,13 @@ jobs:
           xcodebuild -project HideAndSeek.xcodeproj -scheme HideAndSeek \
             -configuration Release -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build
+      - name: Build for iPhone (unsigned)
+        run: |
+          xcodebuild -project HideAndSeek.xcodeproj -scheme HideAndSeek \
+            -configuration Release -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO build
       - name: Run UI tests on iPhone
+        id: ui
         run: |
           device=$(xcrun simctl list devices available --json | jq -er '
             first(.devices | to_entries[] | select(.key | contains(".iOS-26-"))
@@ -32,8 +38,11 @@ jobs:
             -configuration Debug -destination "platform=iOS Simulator,id=$device,arch=$(uname -m)" \
             -resultBundlePath UITests.xcresult test
       - name: Export simulator screenshots
+        id: screenshots
+        if: ${{ !cancelled() && steps.ui.outcome != 'skipped' && hashFiles('UITests.xcresult/Info.plist') != '' }}
         run: xcrun xcresulttool export attachments --path UITests.xcresult --output-path Screenshots
       - name: Save simulator screenshots
+        if: ${{ !cancelled() && steps.screenshots.outcome == 'success' }}
         uses: actions/upload-artifact@v6
         with:
           name: iPhone-screenshots

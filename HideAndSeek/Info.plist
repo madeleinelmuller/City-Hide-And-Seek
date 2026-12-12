@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Hide &amp; Seek uses your camera only to scan a room’s QR code.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Hide &amp; Seek uses your precise location to set up the play zone and shares it with the host and your teammates during rounds.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>If you turn on background sharing, Hide &amp; Seek keeps sharing your precise location with the host and your teammates during a round when you switch apps or lock your screen.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

@@ -1,0 +1,40 @@
+name: iOS
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.x'
+      - name: Test game rules
+        run: swift test
+      - name: Exercise simulated sessions
+        run: Tests/Integration/run.sh
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild -project HideAndSeek.xcodeproj -scheme HideAndSeek \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Run UI tests on iPhone
+        run: |
+          device=$(xcrun simctl list devices available --json | jq -er '
+            first(.devices | to_entries[] | select(.key | contains(".iOS-26-"))
+              | .value[] | select(.name | startswith("iPhone")) | .udid)
+            // error("No iOS 26 iPhone simulator available")')
+          xcodebuild -project HideAndSeek.xcodeproj -scheme HideAndSeek \
+            -configuration Debug -destination "platform=iOS Simulator,id=$device" \
+            -resultBundlePath UITests.xcresult test
+      - name: Save failed UI test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: UI-test-results
+          path: UITests.xcresult
+          if-no-files-found: ignore

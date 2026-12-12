@@ -40,16 +40,30 @@ struct MatchView: View {
             }
     }
 
+    // Choose a single cue if a capture, a clue and a result arrive together.
+    private struct RoundCue: Equatable {
+        let finished: Bool
+        let searching: Bool
+        let hidden: Int
+        let ping: Date?
+
+        func feedback(after previous: Self) -> SensoryFeedback? {
+            if finished && !previous.finished { return .success }
+            guard searching else { return nil }
+            if !previous.searching { return .impact(weight: .heavy) }
+            if hidden < previous.hidden { return .impact(weight: .medium) }
+            if ping != nil && ping != previous.ping { return .selection }
+            return nil
+        }
+    }
+
     private var gameScreen: some View {
-        content
-            .sensoryFeedback(.success, trigger: room.outcome) { _, result in game.haptics && result != nil }
-            .sensoryFeedback(.impact(weight: .medium), trigger: room.hidden.count) { old, new in
-                game.haptics && room.active && new < old
-            }
-            .sensoryFeedback(.start, trigger: game.phase) { _, new in game.haptics && new == .seek }
-            .sensoryFeedback(.selection, trigger: game.radar.pingAt) { _, date in
-                game.haptics && date != nil && !game.radar.ranges.isEmpty
-            }
+        let cue = RoundCue(
+            finished: room.outcome != nil, searching: game.phase == .seek, hidden: room.hidden.count,
+            ping: game.radar.ranges.isEmpty ? nil : game.radar.pingAt)
+        return content.sensoryFeedback(trigger: cue) { previous, current in
+            game.haptics ? current.feedback(after: previous) : nil
+        }
     }
 
     private var content: some View {

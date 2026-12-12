@@ -29,7 +29,7 @@ jobs:
               | .value[] | select(.name | startswith("iPhone")) | .udid)
             // error("No iOS 26 iPhone simulator available")')
           xcodebuild -project HideAndSeek.xcodeproj -scheme HideAndSeek \
-            -configuration Debug -destination "platform=iOS Simulator,id=$device" \
+            -configuration Debug -destination "platform=iOS Simulator,id=$device,arch=$(uname -m)" \
             -resultBundlePath UITests.xcresult test
       - name: Save failed UI test results
         if: failure()

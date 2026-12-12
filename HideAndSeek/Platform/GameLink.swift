@@ -386,8 +386,8 @@ final class GameLink: NSObject {
         }
     }
 
-    private func receive(_ packet: Data, from player: GKPlayer) {
-        guard let peer = channels[player.gamePlayerID], let identity else { return }
+    private func receive(_ packet: Data, from playerID: String) {
+        guard let peer = channels[playerID], let identity else { return }
         if packet.first == Channel.greeting {
             guard let changed = peer.establish(packet, key: identity, code: code) else { return }
             if changed {
@@ -420,32 +420,47 @@ final class GameLink: NSObject {
 }
 
 extension GameLink: GKMatchDelegate {
-    nonisolated func match(_ match: GKMatch, didReceive data: Data, fromRemotePlayer player: GKPlayer) {
+    // Cross the queue with value identifiers only. Resolve the match and any
+    // newly connected player on the main actor, dropping stale callbacks.
+    private nonisolated func enqueue(
+        for source: GKMatch, _ deliver: @escaping @MainActor @Sendable (GameLink, GKMatch) -> Void
+    ) {
+        let sourceID = ObjectIdentifier(source)
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.match === match else { return }
-            self.receive(data, from: player)
+            guard let self, let current = self.match, ObjectIdentifier(current) == sourceID else { return }
+            deliver(self, current)
         }
+    }
+
+    nonisolated func match(_ match: GKMatch, didReceive data: Data, fromRemotePlayer player: GKPlayer) {
+        let sender = player.gamePlayerID
+        enqueue(for: match) { link, _ in link.receive(data, from: sender) }
     }
 
     nonisolated func match(
         _ match: GKMatch, didReceive data: Data, forRecipient recipient: GKPlayer,
         fromRemotePlayer player: GKPlayer
     ) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.match === match, recipient.gamePlayerID == self.identity?.account else { return }
-            self.receive(data, from: player)
+        let sender = player.gamePlayerID
+        let destination = recipient.gamePlayerID
+        enqueue(for: match) { link, _ in
+            guard destination == link.identity?.account else { return }
+            link.receive(data, from: sender)
         }
     }
 
     nonisolated func match(_ match: GKMatch, player: GKPlayer, didChange state: GKPlayerConnectionState) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.match === match else { return }
+        let playerID = player.gamePlayerID
+        enqueue(for: match) { link, current in
             switch state {
-            case .connected: self.attach(player)
+            case .connected:
+                if let connected = current.players.first(where: { $0.gamePlayerID == playerID }) {
+                    link.attach(connected)
+                }
             case .disconnected:
-                self.channels[player.gamePlayerID] = nil
-                self.publish()
-                self.nextSearch = .now
+                link.channels[playerID] = nil
+                link.publish()
+                link.nextSearch = .now
             case .unknown: break
             @unknown default: break
             }
@@ -453,10 +468,7 @@ extension GameLink: GKMatchDelegate {
     }
 
     nonisolated func match(_ match: GKMatch, didFailWithError error: Error?) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.match === match else { return }
-            self.retry(error)
-        }
+        enqueue(for: match) { link, _ in link.retry(error) }
     }
 
     nonisolated func match(_ match: GKMatch, shouldReinviteDisconnectedPlayer player: GKPlayer) -> Bool {

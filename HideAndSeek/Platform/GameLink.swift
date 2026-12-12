@@ -153,7 +153,7 @@ final class GameLink: NSObject {
             }
         }
         guard session == token else { return }
-        if let match { match.players.forEach { attach($0) } }
+        if let match { for player in match.players { attach(player) } }
         nextSearch = .now
         tick()
     }
@@ -292,7 +292,7 @@ final class GameLink: NSObject {
                     self.lastPeer = .now
                     found.delegate = self
                     self.show("Connecting to players…")
-                    found.players.forEach { self.attach($0) }
+                    for player in found.players { self.attach(player) }
                 }
             }
         }

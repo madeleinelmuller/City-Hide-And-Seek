@@ -1,40 +1,57 @@
 # Hide & Seek
 
-An iPhone game for two to eight friends in the same neighborhood. One person sets a play zone, assigns teams and gives the hiders a head start. Seekers follow timed distance clues and confirm each find in person.
+[![iOS](https://github.com/madeleinelmuller/City-Hide-And-Seek/actions/workflows/ios.yml/badge.svg?branch=main)](https://github.com/madeleinelmuller/City-Hide-And-Seek/actions/workflows/ios.yml)
 
-## Try it on one phone
+Play outdoor hide and seek with two to eight friends on iPhone. Draw a play zone, split into teams and give hiders a head start. Timed clues tell you when an opponent is getting closer. Seekers confirm each find in person. You can also play a full practice round with three simulated players.
 
-Open `HideAndSeek.xcodeproj` in Xcode 26 or later. Select **HideAndSeek** and an iPhone running iOS 26 or later. A simulator works for practice.
+## Play solo
 
-Choose **Try a practice round** → **Ready up** → **Start round**. After ten seconds, tap a hider and confirm the catch. Find both within a minute to win. A rematch swaps roles. Practice runs locally with three simulated players and needs neither Game Center nor location permission. Apple Maps may need a connection to load map tiles.
+Open `HideAndSeek.xcodeproj` in Xcode 26 or later. Select **HideAndSeek** and an iPhone or simulator running iOS 26 or later.
+
+1. Choose **Play solo practice**, pick your role, then tap **Ready up** → **Start round**.
+2. **As a seeker**, wait for the countdown. Follow the changing ranges and tap the map or step 10 m at a time with the arrows. When a clue reads 20 m or less, tap that hider and confirm the catch. Find both before time runs out.
+3. **As a hider**, move during the head start. Dodge the simulated seeker, who can catch you within 10 m. Keep at least one hider free until time runs out.
+4. Check the search recap and standings. **Swap teams & play again** keeps the score for the next round.
+
+Until your first move, practice runs as a guided demo. In that mode you can rehearse a catch at any distance. Simulation runs on the phone without signing into Game Center or granting location access. Apple Maps may need a connection to load map tiles.
 
 ## Play with friends
 
-Use the same version on all devices. Each player needs a separate Game Center account. Signed builds need the Game Center capability and a configured App ID. Version 2 uses a new protocol and recovery format. Finish any version 1 game before updating. Player names and the sound preference carry over.
+Use the same build on every phone. Each player needs a separate Game Center account. Signed builds need the Game Center capability and a configured App ID. Version 2 uses a new protocol and recovery format. Finish any version 1 game before updating. The player name and sound preference carry over.
 
-1. Pick a safe public place and agree where to regroup. Choose **Host a game**. Share the code or QR invite only with friends.
-2. Choose a circular zone or draw a polygon. Set the search time, head start and clue interval. Tap a role to change it or shuffle the teams.
-3. Each player joins, checks the roster and zone, then taps **Ready up** inside the zone. Changes to teams, rules and the boundary require fresh check-in.
-4. The host starts the round. Seekers wait out the head start. Both teams see teammates on the map and receive approximate ranges to opponents. The host can extend the search or end it early.
-5. Use room chat to regroup. A player can block messages or send an in-room report to the host. The host can remove players. Leave the room to stop sharing and remove the local recovery copy.
+1. Agree on a safe public area and a meeting point. Choose **Host a game** and share the invite with trusted friends. Guests can type the code, paste the invitation or scan its QR code. Opening a `cityhideandseek://join/ABC234` link fills in the review screen. Check the code before tapping **Join room**.
+2. Search for a place or pan the map, then set a circular boundary or draw a polygon. Assign roles or shuffle teams. Choose a preset or adjust the timings.
+3. Check the roster and boundary. Everyone must tap **Ready up** inside the zone. Changing the setup resets readiness. The host starts the round.
+4. Wait out the head start if you’re seeking. Both teams can see teammates on the map and get approximate distances to opponents. Only mark a hider found when you’ve spotted them in person. No physical contact is needed.
+5. Use room chat to regroup or team chat to coordinate during play. Quick replies are editable drafts. Tap **Send** to share. The host can adjust clue timing, add five minutes or end a round early.
+6. After a completed round, each remaining player on the winning team earns a win. Individual finds and escapes are tracked separately. Equal win counts share a rank. Stopped and incomplete rounds award nothing. Scores follow a player through reconnection and team swaps. Leaving gives up the seat for the next round.
 
-## Privacy and failure behavior
+| Preset | Head start | Search | Clue interval |
+| --- | ---: | ---: | ---: |
+| Sprint | 10 s | 1 min | 5 s |
+| Classic | 1 min | 10 min | 15 s |
+| Expedition | 3 min | 30 min | 45 s |
 
-- The code selects a Game Center matchmaking group. Treat it as an invitation anyone can forward. The app derives a room identity from the local account, a device Keychain secret and the room code. Rejoining needs the same iPhone and account.
-- The host processes precise positions during play and relays chat. Hosts can change, so only play with people you trust. Team chat and the map are filtered for each participant. A modified host can access the data it processes. Reports are handled inside the room.
-- The protected recovery file contains the play zone, identities, game state, recent messages, local blocks and any host reports. Live GPS fixes and ranges stay in memory. Recovery expires six hours after the last lobby save or thirty minutes after a round ends. Expired copies are cleared when checked.
-- Background sharing is opt-in for each round. iOS can suspend the app, and players may temporarily see stale information. Automatic handoff, queued commands and retries are best effort. If two groups play separately during a network split, one host’s state wins when they reconnect. Private history held only by a lost host can be lost. This game cannot provide emergency tracking.
+## Privacy, control and recovery
+
+- **Location** — The host processes precise positions during play. Active teammates see each other on the map. Opponents see rounded ranges. Control sharing under **Game controls**. Pausing stops GPS and clears local clues. Other phones can show the last position briefly if disconnected. The clock keeps running. Being found or ending the round stops sharing. Restoring an active game requires explicit consent to resume.
+- **Map search** — Apple Maps receives searches when you submit them. Search works without GPS access. The saved play zone is visible to the whole room.
+- **On this iPhone** — Sound, haptics and keeping the display awake are independent settings. Sharing while locked requires a separate opt-in each round and turns off when sharing pauses. iOS may suspend updates.
+- **Room access** — A code selects a Game Center matchmaking group. Anyone can forward it. The app derives a room identity from the local account, a device Keychain secret and the room code. Rejoining requires the same phone and account.
+- **Chat and safety** — You can block messages on your phone or report another player to the host, who can remove them. The host relays messages and sees reports. Maps and chat are filtered for each participant. A modified host can access the data it processes. Hosts can change. Play only with people you trust.
+- **Storage** — A protected recovery file includes the play zone, identities, game state, scores, recent messages, local blocks and host reports. Live fixes, ranges and trends stay in memory. Leaving or forgetting the room removes the recovery copy. Recovery expires six hours after the last lobby save or thirty minutes after the round ends. Expired copies are cleared when checked.
+- **Connectivity** — Automatic handoff, queued commands and retries are best effort. If groups play separately during a network split, one host’s state wins when they reconnect. Private history held only by a lost host can be lost. Keep the results screen open until everyone receives the outcome. This game cannot provide emergency tracking.
 
 ## Development
 
-The app compiles `HideAndSeek/Core` directly. Swift Package Manager builds that same source as `SeekCore` for testing on macOS and Linux. No third-party packages or application server are required.
+The app compiles `HideAndSeek/Core` directly. Swift Package Manager builds the same source as `SeekCore` on macOS and Linux. No third-party packages or application server are required.
 
 | Location | Responsibility |
 | --- | --- |
-| `Core/Room.swift` | Admission, team rules, deadlines, moderation and scores |
-| `Core/Geometry.swift`, `Radar.swift` | Zone validation, GPS freshness and player-specific clues |
+| `Core/Room.swift`, `Series.swift`, `RoundTemplate.swift` | Teams, timings, moderation, results and room standings |
+| `Core/Geometry.swift`, `Radar.swift`, `ClueHistory.swift` | Boundaries, GPS freshness, ranges and trends |
 | `Core/Relay.swift`, `Storage.swift` | Replication, retries, election, snapshots and packet encoding |
-| `Core/Practice.swift` | Local simulation using the live rules |
+| `Core/Practice.swift`, `Invitation.swift` | Local simulation and invite parsing |
 | `Platform/` | Session lifecycle, GameKit, Core Location, recovery and sound |
 | `UI/` | SwiftUI screens, maps, QR invites and camera |
 
@@ -45,4 +62,4 @@ swift test --parallel -Xswiftc -warnings-as-errors
 Tests/Integration/run.sh
 ```
 
-In Xcode, use **Product → Test** with an iPhone simulator for the practice UI flow. The shared scheme and [CI workflow](.github/workflows/ios.yml) include the UI test. See [the release checklist](RELEASE_CHECKLIST.md) for checks that need signed devices.
+Use **Product → Test** with an iPhone simulator in Xcode. The [GitHub Actions workflow](.github/workflows/ios.yml) runs the Swift suite, simulated sessions, unsigned Release builds for simulator and device, and UI tests for both practice roles, rules, chat, rematches and invite review. Each UI run exports the **iPhone-screenshots** artifact for visual review. See the [release checklist](RELEASE_CHECKLIST.md) for checks that require signed devices.

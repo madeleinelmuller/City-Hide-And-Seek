@@ -142,6 +142,38 @@ final class ContinuityTests: XCTestCase {
         }
     }
 
+    func testRestoredGuestsElectOneHostAfterStartingInIsolation() throws {
+        let saved = try XCTUnwrap(host().room)
+        func restore(_ id: String) -> Relay {
+            Relay(
+                me: id, name: id.capitalized, canChat: true, code: code, hosting: false,
+                restore: saved.projected(for: id), now: now)
+        }
+        // Neither phone has seen a peer or received a disconnect since relaunch.
+        var amy = restore("amy")
+        var bo = restore("bo")
+        let election = now.addingTimeInterval(15)
+        amy.tick(now: election)
+        bo.tick(now: election)
+        XCTAssertTrue(amy.hosting && bo.hosting)
+        XCTAssertEqual(amy.room?.epoch, bo.room?.epoch)
+
+        let reunion = election.addingTimeInterval(1)
+        amy.updatePeers(["bo"], now: reunion)
+        bo.updatePeers(["amy"], now: reunion)
+        // Exchange greetings, competing snapshots and the winning receipt.
+        for _ in 0..<3 {
+            let fromAmy = amy.drain()
+            let fromBo = bo.drain()
+            for delivery in fromAmy { bo.receive(delivery.packet, from: "amy", now: reunion) }
+            for delivery in fromBo { amy.receive(delivery.packet, from: "bo", now: reunion) }
+        }
+        XCTAssertTrue(amy.hosting)
+        XCTAssertFalse(bo.hosting)
+        XCTAssertEqual(bo.room, amy.room?.projected(for: "bo"))
+        XCTAssertEqual(amy.receipts, ["amy", "bo"])
+    }
+
     func testInitialHostCannotLoseAuthorityToAnUnelectedPeer() throws {
         let room = try XCTUnwrap(host().room)
         var bo = guest("bo", in: room)

@@ -243,10 +243,11 @@ struct Relay: Sendable {
         }
         radar.allies[id] = nil
         radar.ranges[id] = nil
-        if id == me { radar = Radar() }
+        let isMine = id == me
+        if isMine { radar = Radar() }
         sent.removeAll {
             switch $0.packet {
-            case .fix: id == me
+            case .fix: isMine
             case .radar(_, _, let screen): $0.to == id || screen.allies[id] != nil || screen.ranges[id] != nil
             default: false
             }
@@ -570,6 +571,8 @@ struct Relay: Sendable {
         guard var current = room else { return }
         _ = current.admit(me, name: name, canChat: canChat)
         for player in current.players where player.id != me && !peers.contains(player.id) {
+            // Restored guests can be elected before either has seen the other online.
+            separated.insert(player.id)
             current.disconnect(player.id)
         }
         current.revision += 1

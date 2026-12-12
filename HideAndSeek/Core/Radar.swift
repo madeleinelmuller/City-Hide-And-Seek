@@ -40,12 +40,13 @@ struct Radar: Codable, Equatable, Sendable {
             ranges.removeAll()
             return
         }
-        pingAt = now
         ranges.removeAll()
         for opponent in current where opponent.team != viewer.team {
             guard let fix = fixes[opponent.id], fix.usable(at: now) else { continue }
             let meters = mine.point.distance(to: fix.point)
             ranges[opponent.id] = max(10, Int((meters / 10).rounded()) * 10)
         }
+        // A late first fix must not consume the only clue of a short round.
+        if !ranges.isEmpty { pingAt = now }
     }
 }

@@ -18,6 +18,41 @@ struct MatchView: View {
     }
 
     var body: some View {
+        gameScreen
+            .sheet(item: $sheet, onDismiss: { game.editorClosed() }) { selection in
+                sheetContent(selection)
+            }
+            .onChange(of: room.active) { _, _ in
+                if self.sheet != Sheet.chat { self.sheet = nil }
+            }
+            .confirmationDialog(
+                game.practicing ? "Exit practice?" : "Leave this room?", isPresented: $confirmLeave,
+                titleVisibility: .visible
+            ) {
+                Button(game.practicing ? "Exit practice" : "Leave room", role: .destructive) { game.leave() }
+            } message: {
+                Text(
+                    game.practicing
+                        ? "This ends practice. Any saved multiplayer room stays on this phone."
+                        : game.awaitingResult > 0
+                            ? "Some players haven’t received the result yet. Leaving now could prevent them from catching up."
+                            : "This clears the room on this iPhone.")
+            }
+    }
+
+    private var gameScreen: some View {
+        content
+            .sensoryFeedback(.success, trigger: room.outcome) { _, result in game.haptics && result != nil }
+            .sensoryFeedback(.impact(weight: .medium), trigger: room.hidden.count) { old, new in
+                game.haptics && room.active && new < old
+            }
+            .sensoryFeedback(.start, trigger: game.phase) { _, new in game.haptics && new == .seek }
+            .sensoryFeedback(.selection, trigger: game.radar.pingAt) { _, date in
+                game.haptics && date != nil && !game.radar.ranges.isEmpty
+            }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             toolbar.padding(.horizontal, 18).padding(.vertical, 8)
             if game.offline {
@@ -40,40 +75,22 @@ struct MatchView: View {
                 Scoreboard(game: game, room: room) { confirmLeave = true }
             }
         }
-        .sensoryFeedback(.success, trigger: room.outcome) { _, result in game.haptics && result != nil }
-        .sensoryFeedback(.impact(weight: .medium), trigger: room.hidden.count) { old, new in
-            game.haptics && room.active && new < old
-        }
-        .sensoryFeedback(.start, trigger: game.phase) { _, new in game.haptics && new == .seek }
-        .sensoryFeedback(.selection, trigger: game.radar.pingAt) { _, date in
-            game.haptics && date != nil && !game.radar.ranges.isEmpty
-        }
-        .sheet(item: $sheet, onDismiss: { game.editorClosed() }) { selected in
-            switch selected {
-            case .chat:
-                RoomChat(game: game)
-                    .onAppear { seen = latest }
-                    .onChange(of: latest) { seen = latest }
-            case .controls: Controls(game: game)
-            case .invite: InviteSheet(code: room.code)
-            case .zone:
-                ZoneEditor(gps: game.gps, existing: room.zone) { game.perform(.zone($0)) }
-            case .rules: RuleBook(game: game, draft: room.rules)
-            case .map: MapSheet(game: game)
+    }
+
+    @ViewBuilder private func sheetContent(_ selected: Sheet) -> some View {
+        switch selected {
+        case .chat:
+            RoomChat(game: game)
+                .onAppear { seen = latest }
+                .onChange(of: latest) { seen = latest }
+        case .controls: Controls(game: game)
+        case .invite: InviteSheet(code: room.code)
+        case .zone:
+            ZoneEditor(gps: game.gps, existing: room.zone, releaseLocation: game.editorClosed) {
+                game.perform(.zone($0))
             }
-        }
-        .onChange(of: room.active) {
-            if sheet != .chat { sheet = nil }
-        }
-        .confirmationDialog("Leave this room?", isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button("Leave room", role: .destructive) { game.leave() }
-        } message: {
-            Text(
-                game.practicing
-                    ? "This ends practice. Any saved multiplayer room stays on this phone."
-                    : game.awaitingResult > 0
-                        ? "Some players haven’t received the result yet. Leaving now could prevent them from catching up."
-                        : "This clears the room on this iPhone.")
+        case .rules: RuleBook(game: game, draft: room.rules)
+        case .map: MapSheet(game: game)
         }
     }
 

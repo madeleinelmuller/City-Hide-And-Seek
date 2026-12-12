@@ -60,6 +60,33 @@ extension Room {
             || (end > start && !seekers.isEmpty && !hidden.isEmpty && players.allSatisfy(\.ready))
     }
 
+    // Resolve competing authorities identically on both phones. An isolated
+    // guest can increment its epoch without ever seeing a finish or rematch.
+    fileprivate func winsElection(over other: Room) -> Bool {
+        guard epoch > 0 || other.epoch > 0 else { return false }
+        if round != other.round { return round > other.round }
+        if (outcome == nil) != (other.outcome == nil) { return outcome != nil }
+        if active != other.active { return active }
+        if setupID == other.setupID, searchAt == other.searchAt {
+            // A separated phone will time out by itself, even if the other
+            // players already finished. Prefer that confirmed result. Two
+            // timeouts can also differ if a player missed a time extension.
+            if let outcome, let previous = other.outcome {
+                if (outcome == .escaped) != (previous == .escaped) { return outcome != .escaped }
+                if let end = endsAt, let otherEnd = other.endsAt, end != otherEnd {
+                    return outcome == .escaped ? end > otherEnd : end < otherEnd
+                }
+            }
+        }
+        if active {
+            let confirmed = roundRoster.filter { $0.foundAt != nil }.count
+            let prior = other.roundRoster.filter { $0.foundAt != nil }.count
+            if confirmed != prior { return confirmed > prior }
+        }
+        if epoch != other.epoch { return epoch > other.epoch }
+        return host < other.host
+    }
+
     // A retry is identical. A later snapshot from this authority can skip
     // revisions, but it cannot undo a start, a catch or a published result.
     fileprivate func follows(_ previous: Room, for viewer: String) -> Bool {
@@ -144,6 +171,11 @@ struct Relay: Sendable {
             room = Room(code: code, owner: me, name: name, canChat: canChat)
         }
         if self.hosting { receipts = [me] }
+        // A saved lobby is not proof of current consent or an in-zone fix.
+        // A guest queues the withdrawal until reconnection or election.
+        if let room, room.searchAt == nil, room.player(me)?.ready == true {
+            submit(.ready(false), now: now)
+        }
     }
 
     mutating func drain() -> [Delivery] {
@@ -387,8 +419,7 @@ struct Relay: Sendable {
                     // An ordinary client cannot replace a healthy, present host.
                     guard old.player(sender) != nil,
                         waitingSince != nil || (hosting && separated.contains(sender)),
-                        incoming.epoch > old.epoch
-                            || (old.epoch > 0 && incoming.epoch == old.epoch && sender < old.host)
+                        incoming.winsElection(over: old)
                     else { return }
                 }
                 if old.host != sender || old.round != incoming.round || old.epoch != incoming.epoch {

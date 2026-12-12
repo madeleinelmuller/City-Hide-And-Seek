@@ -174,6 +174,87 @@ final class ContinuityTests: XCTestCase {
         XCTAssertEqual(amy.receipts, ["amy", "bo"])
     }
 
+    func testReturningHostCannotReopenAPublishedResult() throws {
+        try checkReunionAfterFinish(.stopped)
+    }
+
+    func testReturningHostCannotRollBackARematch() throws {
+        try checkReunionAfterFinish(.rematch)
+    }
+
+    func testIsolatedTimeoutCannotOverturnAnEarlierWin() throws {
+        try checkReunionAfterFinish(.caughtBeforeTimeout)
+    }
+
+    private enum SplitRound { case stopped, rematch, caughtBeforeTimeout }
+
+    private func checkReunionAfterFinish(_ scenario: SplitRound) throws {
+        let owner = try host()
+        let original = try XCTUnwrap(owner.room)
+        var phones = ["host": owner, "amy": guest("amy", in: original), "bo": guest("bo", in: original)]
+        let ids = phones.keys.sorted()
+        func advance(to second: Int) {
+            let date = now.addingTimeInterval(Double(second))
+            for id in ids { phones[id]?.tick(now: date) }
+            for _ in 0..<8 {
+                var batch: [(String, Delivery)] = []
+                for id in ids { batch += phones[id]!.drain().map { (id, $0) } }
+                if batch.isEmpty { return }
+                for (sender, delivery) in batch {
+                    phones[delivery.to]?.receive(delivery.packet, from: sender, now: date)
+                }
+            }
+            XCTFail("Packet exchange did not settle")
+        }
+
+        // Amy loses connectivity while the host and Bo stay together.
+        let split = now.addingTimeInterval(1)
+        phones["amy"]?.updatePeers([], now: split)
+        phones["host"]?.updatePeers(["bo"], now: split)
+        phones["bo"]?.updatePeers(["host"], now: split)
+        if scenario == .caughtBeforeTimeout {
+            // The seeker can still find both hiders in person while Amy is offline.
+            phones["host"]?.submit(.catchPlayer("amy"), now: now.addingTimeInterval(2))
+            phones["host"]?.submit(.catchPlayer("bo"), now: now.addingTimeInterval(3))
+            advance(to: 3)
+            XCTAssertEqual(phones["bo"]?.room?.outcome, .caught)
+        } else {
+            phones["host"]?.submit(.finish, now: now.addingTimeInterval(2))
+            advance(to: 2)
+            XCTAssertEqual(phones["bo"]?.room?.outcome, .stopped)
+        }
+        XCTAssertEqual(phones["host"]?.receipts, ["host", "bo"])
+        if scenario == .rematch { phones["host"]?.submit(.rematch, now: now.addingTimeInterval(3)) }
+        for second in [4, 8, 12, 16] { advance(to: second) }
+        XCTAssertTrue(phones["amy"]?.hosting == true)
+        XCTAssertTrue(phones["amy"]?.room?.active == true)
+        let published = try XCTUnwrap(phones["host"]?.room)
+        XCTAssertGreaterThan(try XCTUnwrap(phones["amy"]?.room?.epoch), published.epoch)
+
+        var reconnectAt = 17
+        if scenario == .caughtBeforeTimeout {
+            for second in stride(from: 20, through: 60, by: 4) { advance(to: second) }
+            XCTAssertEqual(phones["amy"]?.room?.outcome, .escaped)
+            XCTAssertEqual(phones["bo"]?.room?.outcome, .caught)
+            reconnectAt = 61
+        }
+        let reunion = now.addingTimeInterval(Double(reconnectAt))
+        for id in ids { phones[id]?.updatePeers(Set(ids), now: reunion) }
+        for offset in stride(from: 0, through: 20, by: 4) { advance(to: reconnectAt + offset) }
+        XCTAssertEqual(phones.values.filter(\.hosting).count, 1)
+        let authority = try XCTUnwrap(phones.values.first(where: \.hosting))
+        let agreed = try XCTUnwrap(authority.room)
+        XCTAssertEqual(agreed.id, original.id)
+        XCTAssertEqual(agreed.round, scenario == .rematch ? 2 : 1)
+        XCTAssertEqual(agreed.phase(at: reunion), scenario == .rematch ? .lobby : .finished)
+        XCTAssertEqual(agreed.setupID, published.setupID)
+        XCTAssertEqual(agreed.outcome, published.outcome)
+        XCTAssertEqual(agreed.endsAt, published.endsAt)
+        XCTAssertEqual(agreed.standings, published.standings)
+        XCTAssertEqual(authority.receipts, Set(ids))
+        for id in ids { XCTAssertEqual(phones[id]?.room, agreed.projected(for: id)) }
+    }
+
     func testInitialHostCannotLoseAuthorityToAnUnelectedPeer() throws {
         let room = try XCTUnwrap(host().room)
         var bo = guest("bo", in: room)

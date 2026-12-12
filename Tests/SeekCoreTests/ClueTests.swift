@@ -39,6 +39,27 @@ final class ClueTests: XCTestCase {
         XCTAssertEqual(history, ClueHistory())
     }
 
+    func testEmptyFirstSampleDoesNotDelayTheOnlyClueOfAShortRound() throws {
+        let center = Point(latitude: 51, longitude: -1)
+        var room = Room(code: "ABC234", owner: "host", name: "Host", canChat: true)
+        XCTAssertNil(room.admit("guest", name: "Guest", canChat: true))
+        room.zone = .circle(center: center, radius: 100)
+        room.rules = Rules(minutes: 1, headStart: 0, ping: 60)
+        for player in room.players {
+            XCTAssertNil(room.apply(.ready(true), from: player.id, at: now))
+        }
+        XCTAssertNil(room.apply(.start, from: "host", at: now))
+        let seeker = try XCTUnwrap(room.player("host"))
+        let fix = Fix(point: center, accuracy: 3, time: now)
+        var radar = Radar()
+        radar.refresh(for: seeker, room: room, fixes: ["host": fix], at: now)
+        XCTAssertNil(radar.pingAt)
+        let later = now.addingTimeInterval(2)
+        radar.refresh(for: seeker, room: room, fixes: ["host": fix, "guest": fix], at: later)
+        XCTAssertEqual(radar.pingAt, later)
+        XCTAssertEqual(radar.ranges, ["guest": 10])
+    }
+
     func testInvitationRoundTripAndStrictInput() throws {
         let invitation = try XCTUnwrap(Invitation(" abc234 "))
         XCTAssertEqual(invitation.code, "ABC234")

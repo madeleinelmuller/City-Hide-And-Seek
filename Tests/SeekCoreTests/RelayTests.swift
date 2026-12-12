@@ -61,6 +61,23 @@ final class RelayTests: XCTestCase {
             accuracy: accuracy, time: now.addingTimeInterval(-age))
     }
 
+    func testRestoringALobbyRequiresANewCheckIn() throws {
+        var devices = try network()
+        devices["host"]!.submit(.zone(.circle(center: origin, radius: 300)), now: now)
+        try exchange(&devices)
+        for id in devices.keys.sorted() { devices[id]!.submit(.ready(true), now: now) }
+        try exchange(&devices)
+        let saved = try XCTUnwrap(devices["host"]?.room)
+        XCTAssertNil(saved.startProblem)
+        let restoredHost = device("host", restore: saved)
+        XCTAssertFalse(try XCTUnwrap(restoredHost.room?.player("host")).ready)
+        devices["ada"] = device("ada", restore: saved.projected(for: "ada"))
+        try connect(&devices, at: now)
+        try tick(&devices, after: 1)
+        XCTAssertFalse(try XCTUnwrap(devices["host"]?.room?.player("ada")).ready)
+        XCTAssertTrue(devices["ada"]!.pending.isEmpty)
+    }
+
     func testReadyIsBoundToTheApprovedSetup() throws {
         var devices = try network()
         devices["ada"]!.submit(.ready(true), now: now)

@@ -177,6 +177,7 @@ private struct PlayerMarker: View {
 struct ZoneEditor: View {
     let gps: Positioning
     let existing: Zone?
+    let releaseLocation: () -> Void
     let save: (Zone) -> Void
 
     private enum Mode { case circle, draw }
@@ -251,11 +252,11 @@ struct ZoneEditor: View {
         }
         .onAppear { loadZone() }
         .onChange(of: mode) { _, _ in
-            waitingForGPS = false
+            finishLocationRequest()
             if let draft { camera = draft.overview }
         }
-        .onChange(of: camera.positionedByUser) { _, manual in
-            if manual { waitingForGPS = false }
+        .onChange(of: camera) { _, position in
+            if position.positionedByUser { finishLocationRequest() }
         }
         .onChange(of: gps.updatedAt) { _, _ in applyLocation() }
         .sensoryFeedback(.selection, trigger: corners.count) { _, _ in haptics }
@@ -263,7 +264,7 @@ struct ZoneEditor: View {
 
     private var searchButton: some View {
         Button {
-            waitingForGPS = false
+            finishLocationRequest()
             searching = true
         } label: {
             HStack(spacing: 10) {
@@ -339,6 +340,7 @@ struct ZoneEditor: View {
             .overlay(alignment: .topTrailing) {
                 VStack(spacing: 8) {
                     MapTool(title: "Show full zone", icon: "viewfinder") {
+                        finishLocationRequest()
                         if let zone { fit(zone) }
                     }
                     .disabled(zone == nil)
@@ -501,7 +503,7 @@ struct ZoneEditor: View {
 
     private func place(at point: Point) {
         guard point.isValid else { return }
-        waitingForGPS = false
+        finishLocationRequest()
         if mode == .circle {
             circleCenter = point
             if let draft { fit(draft) }
@@ -521,12 +523,19 @@ struct ZoneEditor: View {
         applyLocation()
     }
 
+    private func finishLocationRequest() {
+        guard waitingForGPS else { return }
+        waitingForGPS = false
+        // The session may still need GPS for an independent check-in.
+        releaseLocation()
+    }
+
     private func applyLocation() {
         guard waitingForGPS, !gps.denied, let point = gps.point, point.isValid,
             let date = gps.updatedAt, abs(date.timeIntervalSinceNow) < 30
         else { return }
         // Use a single fix. Walking afterwards must not silently move the boundary.
-        waitingForGPS = false
+        finishLocationRequest()
         if mode == .circle { place(at: point) } else { camera = .near(point) }
     }
 }

@@ -31,6 +31,14 @@ jobs:
           xcodebuild -project HideAndSeek.xcodeproj -scheme HideAndSeek \
             -configuration Debug -destination "platform=iOS Simulator,id=$device,arch=$(uname -m)" \
             -resultBundlePath UITests.xcresult test
+      - name: Export simulator screenshots
+        run: xcrun xcresulttool export attachments --path UITests.xcresult --output-path Screenshots
+      - name: Save simulator screenshots
+        uses: actions/upload-artifact@v6
+        with:
+          name: iPhone-screenshots
+          path: Screenshots
+          retention-days: 7
       - name: Save failed UI test results
         if: failure()
         uses: actions/upload-artifact@v6

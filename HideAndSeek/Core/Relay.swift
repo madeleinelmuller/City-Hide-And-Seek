@@ -126,8 +126,9 @@ struct Relay: Sendable {
             if case .post = $0.action { return true }
             return false
         }
-        if hosting {
-            _ = room?.admit(me, name: name, canChat: allowed)
+        if hosting, var updated = room {
+            _ = updated.admit(me, name: name, canChat: allowed)
+            room = updated
             broadcast()
         }
         greet()
@@ -178,7 +179,7 @@ struct Relay: Sendable {
     mutating func submit(_ action: Action, now: Date) {
         guard let current = room else { return }
         if hosting {
-            notice = room?.apply(action, from: me, at: now)
+            notice = room?.apply(action, from: current.host, at: now)
             if notice == nil, case .remove(let target) = action {
                 send(.rejected(code, "The host removed you from this room."), to: target)
                 fixes[target] = nil
@@ -341,8 +342,10 @@ struct Relay: Sendable {
                     $0 == me || ($0 != old.host && now.timeIntervalSince(lastContact[$0] ?? .distantPast) <= 12)
                 }
                 if candidates.min() == me {
-                    room?.host = me
-                    room?.epoch += 1
+                    var elected = old
+                    elected.host = me
+                    elected.epoch += 1
+                    room = elected
                     assumeControl(now: now)
                 }
             }
@@ -374,13 +377,14 @@ struct Relay: Sendable {
     private mutating func assumeControl(now: Date) {
         waitingSince = nil
         clearPositions()
-        guard let current = room else { return }
-        _ = room?.admit(me, name: name, canChat: canChat)
+        guard var current = room else { return }
+        _ = current.admit(me, name: name, canChat: canChat)
         for player in current.players where player.id != me && !peers.contains(player.id) {
-            room?.disconnect(player.id)
+            current.disconnect(player.id)
         }
-        room?.revision += 1
-        room?.expire(at: now)
+        current.revision += 1
+        current.expire(at: now)
+        room = current
         let queue = pending
         pending.removeAll()
         for command in queue where command.round == current.round && !current.processed.contains(command.token) {

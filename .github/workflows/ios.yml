@@ -33,7 +33,7 @@ jobs:
             -resultBundlePath UITests.xcresult test
       - name: Save failed UI test results
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: UI-test-results
           path: UITests.xcresult

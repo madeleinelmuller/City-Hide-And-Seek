@@ -26,7 +26,7 @@ final class PracticeFlowTests: XCTestCase {
             add(shot)
         }
 
-        XCTAssertTrue(app.buttons["home.join"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["home.practice"].waitForExistence(timeout: 8))
         capture("Home")
         tap("home.practice")
         XCTAssertTrue(app.buttons["lobby.ready"].waitForExistence(timeout: 5))

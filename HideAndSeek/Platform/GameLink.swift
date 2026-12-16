@@ -110,7 +110,7 @@ final class GameLink: NSObject {
     }
 
     func send(_ data: Data, to id: String) {
-        guard !data.isEmpty, data.count <= Channel.maxPayload,
+        guard !data.isEmpty,
             let peer = channels.values.first(where: { $0.id == id }),
             let packet = peer.seal(data)
         else { return }
@@ -387,9 +387,9 @@ final class GameLink: NSObject {
     }
 
     private func receive(_ packet: Data, from playerID: String) {
-        guard let peer = channels[playerID], let identity else { return }
+        guard let peer = channels[playerID] else { return }
         if packet.first == Channel.greeting {
-            guard let changed = peer.establish(packet, key: identity, code: code) else { return }
+            guard let changed = peer.establish(packet) else { return }
             if changed {
                 publish()
                 transmit(peer.hello, to: peer)
@@ -476,24 +476,9 @@ extension GameLink: GKMatchDelegate {
     }
 }
 
-// GameKit's IDs for non-friends can change between matches. Bind a room identity
-// to the authenticated local account and one secret held in this app's Keychain.
-private struct RoomKey {
-    let account: String
-    let key: Curve25519.KeyAgreement.PrivateKey
-    var id: String { Self.fingerprint(key.publicKey.rawRepresentation) }
-
-    init(account: String, code: String) throws {
-        self.account = account
-        let secret = try Self.deviceSecret()
-        let material = HKDF<SHA256>.deriveKey(
-            inputKeyMaterial: secret,
-            info: Data("HideAndSeek/1/\(code)/\(account)".utf8), outputByteCount: 32)
-        key = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: material.withUnsafeBytes { Data($0) })
-    }
-
-    static func fingerprint(_ publicKey: Data) -> String {
-        Data(SHA256.hash(data: publicKey)).base64EncodedString()
+extension RoomKey {
+    fileprivate init(account: String, code: String) throws {
+        try self.init(account: account, code: code, secret: Self.deviceSecret())
     }
 
     private static func deviceSecret() throws -> SymmetricKey {
@@ -520,83 +505,12 @@ private struct RoomKey {
     private enum KeyError: Error { case unavailable }
 }
 
-/// Each direction has a different key derived from both fresh greetings. An
-/// encrypted empty packet proves possession before a peer can see any game data.
-private final class Channel {
-    static let maxPayload = 64 * 1024
-    static let greeting: UInt8 = 1
-    private static let message: UInt8 = 2
+private final class Channel: PeerChannel {
     let player: GKPlayer
-    private(set) var hello: Data
     var lastSent = ContinuousClock.now
-    private(set) var lastReceived = ContinuousClock.now
-    private(set) var id: String?
-    private var remote: Data?
-    private var outgoing: SymmetricKey?
-    private var incoming: SymmetricKey?
-    private var sent: UInt64 = 0
-    private var received: UInt64 = 0
 
     init(player: GKPlayer, key: RoomKey) {
         self.player = player
-        hello = Self.greet(key)
-    }
-
-    private static func greet(_ key: RoomKey) -> Data {
-        let nonce = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
-        return Data([greeting]) + key.key.publicKey.rawRepresentation + nonce
-    }
-
-    /// A new challenge on an established route means one side reconnected.
-    /// Keep its public key pinned and require fresh proof in both directions.
-    func establish(_ packet: Data, key: RoomKey, code: String) -> Bool? {
-        guard packet.count == hello.count else { return nil }
-        if let remote {
-            if remote == packet { return false }
-            guard remote.prefix(33) == packet.prefix(33) else { return nil }
-            if id != nil {
-                hello = Self.greet(key)
-                id = nil
-                received = 0
-            }
-        }
-        let bytes = packet.dropFirst().prefix(32)
-        guard bytes != key.key.publicKey.rawRepresentation,
-            let publicKey = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: bytes),
-            let shared = try? key.key.sharedSecretFromKeyAgreement(with: publicKey),
-            shared.withUnsafeBytes({ $0.contains(where: { $0 != 0 }) })
-        else { return nil }
-        let context = Data("HideAndSeek/channel/1/\(code)".utf8)
-        outgoing = shared.hkdfDerivedSymmetricKey(
-            using: SHA256.self, salt: hello + packet,
-            sharedInfo: context, outputByteCount: 32)
-        incoming = shared.hkdfDerivedSymmetricKey(
-            using: SHA256.self, salt: packet + hello,
-            sharedInfo: context, outputByteCount: 32)
-        remote = packet
-        return true
-    }
-
-    func seal(_ data: Data) -> Data? {
-        guard let outgoing else { return nil }
-        sent += 1
-        let counter = withUnsafeBytes(of: sent.bigEndian) { Data($0) }
-        guard let box = try? ChaChaPoly.seal(counter + data, using: outgoing) else { return nil }
-        return Data([Self.message]) + box.combined
-    }
-
-    func open(_ packet: Data) -> Data? {
-        // One tag byte, 12 nonce bytes, 16 authentication bytes and an 8-byte sequence.
-        guard packet.first == Self.message, (37...Self.maxPayload + 37).contains(packet.count),
-            let incoming, let remote,
-            let box = try? ChaChaPoly.SealedBox(combined: packet.dropFirst()),
-            let body = try? ChaChaPoly.open(box, using: incoming)
-        else { return nil }
-        let counter = body.prefix(8).reduce(UInt64.zero) { ($0 << 8) | UInt64($1) }
-        guard counter > received else { return nil }
-        received = counter
-        lastReceived = .now
-        if id == nil { id = RoomKey.fingerprint(remote.dropFirst().prefix(32)) }
-        return Data(body.dropFirst(8))
+        super.init(key: key)
     }
 }

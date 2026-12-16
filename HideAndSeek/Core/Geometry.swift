@@ -14,8 +14,13 @@ struct Point: Codable, Hashable, Sendable {
     /// Great-circle distance in meters. A malformed point can never count as nearby.
     func distance(to other: Point) -> Double {
         guard isValid, other.isValid else { return .infinity }
+        // Longitudes converge at each pole, and ±180° denote the same meridian.
+        if abs(latitude) == 90 || abs(other.latitude) == 90 {
+            return earthRadius * abs(other.latitude - latitude) * radians
+        }
         let lat = sin((other.latitude - latitude) * radians / 2)
-        let lon = sin((other.longitude - longitude) * radians / 2)
+        let delta = (other.longitude - longitude).remainder(dividingBy: 360)
+        let lon = sin(delta * radians / 2)
         let h = lat * lat + cos(latitude * radians) * cos(other.latitude * radians) * lon * lon
         return 2 * earthRadius * asin(sqrt(min(1, h)))
     }
@@ -26,6 +31,7 @@ struct Zone: Codable, Hashable, Sendable {
     let points: [Point]
     let center: Point
     let radius: Double
+    let isCircle: Bool
     let validationError: String?
     private let vertices: [Vertex]
 
@@ -42,6 +48,7 @@ struct Zone: Codable, Hashable, Sendable {
         guard points.count <= Self.maximumPointCount, points.allSatisfy(\.isValid) else {
             center = Point(latitude: 0, longitude: 0)
             radius = 0
+            isCircle = false
             vertices = []
             validationError = "Use at most \(Self.maximumPointCount) valid points."
             return
@@ -51,6 +58,7 @@ struct Zone: Codable, Hashable, Sendable {
         radius = points.map { origin.distance(to: $0) }.max() ?? 0
         vertices = points.map { Vertex($0, origin: origin) }
         validationError = Self.validate(vertices, radius: radius)
+        isCircle = validationError == nil && Self.isRegularRing(vertices, radius: radius)
     }
 
     static func circle(center: Point, radius: Double) -> Zone {
@@ -76,6 +84,8 @@ struct Zone: Codable, Hashable, Sendable {
 
     func contains(_ point: Point) -> Bool {
         guard validationError == nil, center.distance(to: point) <= radius + 0.5 else { return false }
+        // Straight edges between sampled points cut up to 2.4 m off a 2 km circle.
+        if isCircle { return true }
         let p = Vertex(point, origin: center)
         var inside = false
         var a = vertices[vertices.count - 1]
@@ -89,6 +99,21 @@ struct Zone: Codable, Hashable, Sendable {
             a = b
         }
         return inside
+    }
+
+    /// Recognize a circle from its validated outline, including after decoding.
+    /// Check both the radius and the spacing so custom drawings retain their edges.
+    private static func isRegularRing(_ vertices: [Vertex], radius: Double) -> Bool {
+        guard vertices.count == maximumPointCount, radius >= 100 - 0.001 else { return false }
+        let edge = 2 * radius * sin(.pi / Double(maximumPointCount))
+        var previous = vertices[vertices.count - 1]
+        for point in vertices {
+            guard abs(hypot(point.x, point.y) - radius) <= 0.001,
+                abs(hypot(point.x - previous.x, point.y - previous.y) - edge) <= 0.001
+            else { return false }
+            previous = point
+        }
+        return true
     }
 
     private static func midpoint(of points: [Point]) -> Point {

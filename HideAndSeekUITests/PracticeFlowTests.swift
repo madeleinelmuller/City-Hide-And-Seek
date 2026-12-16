@@ -88,7 +88,58 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "ABC234")
         XCTAssertTrue(app.buttons["entry.submit"].exists)
         capture("Review invitation")
+        // A second link should replace the code even while the sheet is open.
+        app.open(URL(string: "cityhideandseek://join/XYZ789")!)
+        let updated = app.textFields.matching(NSPredicate(format: "value == %@", "XYZ789")).firstMatch
+        XCTAssertTrue(updated.waitForExistence(timeout: 8))
         tap("entry.cancel")
         XCTAssertTrue(app.buttons["home.join"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testHostPlansAndDiscardsZoneBeforeConnecting() {
+        continueAfterFailure = false
+        app.launch()
+        tap("home.host")
+        tap("entry.zone")
+        let save = app.buttons["zone.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 12))
+        XCTAssertFalse(save.isEnabled)
+        let center = app.buttons["zone.center"]
+        XCTAssertTrue(center.wait(for: \.isEnabled, toEqual: true, timeout: 12))
+        center.tap()
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 8))
+        capture("Play zone editor")
+        tap("zone.save")
+        XCTAssertTrue(app.buttons["entry.removeZone"].waitForExistence(timeout: 8))
+        capture("Host plan")
+        tap("entry.zone")
+        XCTAssertTrue(save.waitForExistence(timeout: 8))
+        XCTAssertTrue(save.isEnabled)
+        tap("zone.cancel")
+        tap("entry.removeZone")
+        XCTAssertTrue(app.buttons["entry.removeZone"].waitForNonExistence(timeout: 5))
+        tap("entry.cancel")
+        XCTAssertTrue(app.buttons["home.host"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor
+    func testLargeTextPracticeAndExit() {
+        continueAfterFailure = false
+        app.launchArguments = [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM",
+            "-AppleInterfaceStyle", "Dark",
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.host"].waitForExistence(timeout: 12))
+        capture("Large text home")
+        tap("home.practice")
+        XCTAssertTrue(app.buttons["practice.role.seeker"].waitForExistence(timeout: 8))
+        capture("Large text practice")
+        tap("practice.role.hider")
+        XCTAssertTrue(app.buttons["practice.role.hider"].isSelected)
+        tap("room.exit")
+        tap("End practice")
+        XCTAssertTrue(app.buttons["home.host"].waitForExistence(timeout: 8))
     }
 }

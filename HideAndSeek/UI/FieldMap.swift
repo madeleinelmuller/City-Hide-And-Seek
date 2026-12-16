@@ -178,6 +178,7 @@ struct ZoneEditor: View {
     let gps: Positioning
     let existing: Zone?
     let releaseLocation: () -> Void
+    var planning = false
     let save: (Zone) -> Void
 
     private enum Mode { case circle, draw }
@@ -236,11 +237,12 @@ struct ZoneEditor: View {
                 }
             }
             .background(Color.paper)
-            .navigationTitle("Play zone")
+            .navigationTitle(planning ? "Plan a play zone" : "Play zone")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") { dismiss() }
+                        .accessibilityIdentifier("zone.cancel")
                 }
             }
         }
@@ -376,6 +378,7 @@ struct ZoneEditor: View {
                     Label(mode == .circle ? "Map center" : "Add at center", systemImage: "plus.circle.fill")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
+                .accessibilityIdentifier("zone.center")
                 .disabled(mapCenter == nil || (mode == .draw && corners.count == Zone.maximumPointCount))
                 if mode == .circle {
                     Button(action: locate) {
@@ -403,7 +406,7 @@ struct ZoneEditor: View {
                 save(zone)
                 dismiss()
             } label: {
-                Label("Save zone", systemImage: "checkmark")
+                Label(planning ? "Use this zone" : "Save zone", systemImage: "checkmark")
             }
             .buttonStyle(PlayButtonStyle())
             .disabled(zone == nil || zone?.validationError != nil)
@@ -474,27 +477,25 @@ struct ZoneEditor: View {
             }
             if let issue = zone?.validationError { return issue }
             if corners.count == Zone.maximumPointCount { return "Point limit reached. Undo to make room." }
-            return "\(corners.count) corners. Tap to add more or save to share the zone."
+            return planning
+                ? "\(corners.count) corners. Only you can see this draft."
+                : "\(corners.count) corners. Tap to add more or save to share the zone."
         }
         if let issue = zone?.validationError { return issue }
         return zone == nil
             ? "Pick a safe public area. Search or tap the map to set the center."
-            : "Tap to move the circle. Players will see the saved zone."
+            : planning
+                ? "Tap to move the circle. Only you can see this draft."
+                : "Tap to move the circle. Players will see the saved zone."
     }
 
     private func loadZone() {
         guard !loaded, let existing else { return }
         loaded = true
         camera = existing.overview
-        // Only the outline is stored. Reopen a generated ring as a circle, leaving
-        // custom polygons with the same number of vertices editable as drawings.
-        let meters = existing.radius.rounded()
-        let ring = Zone.circle(center: existing.center, radius: meters)
-        if !ring.points.isEmpty, ring.points.count == existing.points.count,
-            zip(ring.points, existing.points).allSatisfy({ $0.distance(to: $1) < 0.1 })
-        {
+        if existing.isCircle {
             circleCenter = existing.center
-            radius = meters
+            radius = min(2_000, max(100, existing.radius.rounded()))
         } else {
             mode = .draw
             corners = existing.points
@@ -782,7 +783,14 @@ private struct Perimeter: MapContent {
     var body: some MapContent {
         let coordinates = zone.points.map(\.coordinate)
         let accent = zone.validationError == nil ? Color.volt : Color.tangerine
-        if coordinates.count >= 3 {
+        if zone.isCircle {
+            MapCircle(center: zone.center.coordinate, radius: zone.radius)
+                .foregroundStyle(accent.opacity(0.13))
+                .stroke(Color.ink, lineWidth: 6)
+            MapCircle(center: zone.center.coordinate, radius: zone.radius)
+                .foregroundStyle(.clear)
+                .stroke(accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [8, 6]))
+        } else if coordinates.count >= 3 {
             MapPolygon(coordinates: coordinates)
                 .foregroundStyle(accent.opacity(0.13))
                 .stroke(Color.ink, style: StrokeStyle(lineWidth: 6, lineJoin: .round))

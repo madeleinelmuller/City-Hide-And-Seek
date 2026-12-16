@@ -8,9 +8,14 @@ struct Home: View {
     }
 
     @State private var sheet: Sheet?
-    @State private var launch: Sheet?
+    private enum Launch {
+        case host(Zone?)
+        case join(String)
+    }
+    @State private var launch: Launch?
     @State private var code = ""
     @State private var discard = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 78
 
     var body: some View {
@@ -19,11 +24,13 @@ struct Home: View {
                 VStack(spacing: 0) {
                     header
                     Spacer(minLength: 20)
-                    Text("HIDE & SEEK")
-                        .font(.system(size: titleSize, weight: .black, design: .rounded))
+                    Text(typeSize.isAccessibilitySize ? "HIDE &\nSEEK" : "HIDE & SEEK")
+                        .font(.system(size: min(108, titleSize), weight: .black, design: .rounded))
+                        .multilineTextAlignment(.center)
+                        .accessibilityLabel("Hide and Seek")
                         .tracking(-1.8)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.36)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                        .minimumScaleFactor(0.32)
                         .frame(maxWidth: .infinity)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.bottom, 10)
@@ -55,17 +62,19 @@ struct Home: View {
             if selection == .guide {
                 Guide()
             } else {
-                EntryForm(name: game.name, code: code, join: selection == .join, editing: selection == .profile) {
-                    name, input in
+                EntryForm(
+                    name: game.name, code: $code, game: game, join: selection == .join, editing: selection == .profile
+                ) {
+                    name, input, zone in
                     game.name = name
-                    code = input
-                    launch = selection
+                    if selection == .host { launch = .host(zone) }
+                    if selection == .join { launch = .join(input) }
                     sheet = nil
                 }
-                .id(code)
             }
         }
         .onOpenURL { url in
+            guard case nil = launch else { return }
             guard let invite = Invitation(url.absoluteString) else {
                 game.error = "Check the invite with your host. You can also enter their six-character code."
                 return
@@ -169,17 +178,23 @@ struct Home: View {
 
     private func begin() {
         defer { launch = nil }
-        if launch == .host { game.start() }
-        if launch == .join { game.start(code: code) }
+        switch launch {
+        case .host(let plan): game.start(plannedZone: plan)
+        case .join(let reviewed): game.start(code: reviewed)
+        case nil: break
+        }
     }
 }
 
 private struct EntryForm: View {
     @State var name: String
-    @State var code: String
+    @Binding var code: String
+    let game: Session
     let join: Bool
     let editing: Bool
-    let submit: (String, String) -> Void
+    let submit: (String, String, Zone?) -> Void
+    @State private var plannedZone: Zone?
+    @State private var planning = false
     @State private var scanning = false
     @State private var invalidPaste = false
     @Environment(\.dismiss) private var dismiss
@@ -218,7 +233,7 @@ private struct EntryForm: View {
                                 ? "Try a shorter name." : "Friends in this room will see your name."
                         ).note()
                     }
-                    if join { codeEntry }
+                    if join { codeEntry } else if !editing { plan }
                     if !editing {
                         VStack(alignment: .leading, spacing: 9) {
                             Label(
@@ -236,7 +251,7 @@ private struct EntryForm: View {
             }
             .safeAreaInset(edge: .bottom) {
                 Button(editing ? "Save name" : (join ? "Join room" : "Create room")) {
-                    submit(nickname, RoomCode.parse(code) ?? "")
+                    submit(nickname, RoomCode.parse(code) ?? "", plannedZone)
                 }
                 .buttonStyle(PlayButtonStyle())
                 .disabled(!valid)
@@ -254,8 +269,57 @@ private struct EntryForm: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        .onAppear { focus = name.isEmpty || editing ? .name : (join && code.isEmpty ? .code : nil) }
+        .onAppear {
+            if editing || (join && name.isEmpty) { focus = .name } else if join && code.isEmpty { focus = .code }
+        }
         .sheet(isPresented: $scanning) { ScanSheet { code = $0 } }
+        .sheet(isPresented: $planning, onDismiss: game.editorClosed) {
+            ZoneEditor(gps: game.gps, existing: plannedZone, releaseLocation: game.editorClosed, planning: true) {
+                plannedZone = $0
+            }
+        }
+    }
+
+    private var plan: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                focus = nil
+                planning = true
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: plannedZone == nil ? "map.fill" : "checkmark.circle.fill")
+                        .font(.title2.bold()).foregroundStyle(Color.ink)
+                        .frame(width: 44, height: 44)
+                        .background(Color.mintSky, in: Circle())
+                        .overlay { Circle().strokeBorder(Color.ink, lineWidth: 2) }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(plannedZone == nil ? "Plan a play zone" : "Edit play zone").font(.headline)
+                        if let zone = plannedZone {
+                            Text(
+                                zone.isCircle
+                                    ? "Circle · \(Int(zone.radius.rounded())) m radius"
+                                    : "Drawn boundary · \(zone.points.count) corners"
+                            ).note()
+                        } else {
+                            Text("Optional · You can do this in the lobby").note()
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.subheadline.bold())
+                }
+                .multilineTextAlignment(.leading)
+                .padding(14).framed(18)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("entry.zone")
+            if plannedZone != nil {
+                Text("Players will see the boundary when you create the room. Cancel to discard this plan.").note()
+                Button("Remove zone", role: .destructive) { plannedZone = nil }
+                    .font(.subheadline.bold()).frame(minHeight: 44)
+                    .accessibilityIdentifier("entry.removeZone")
+            }
+        }
     }
 
     private var codeEntry: some View {

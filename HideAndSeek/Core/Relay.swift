@@ -91,7 +91,17 @@ extension Room {
     // revisions, but it cannot undo a start, a catch or a published result.
     fileprivate func follows(_ previous: Room, for viewer: String) -> Bool {
         guard round >= previous.round, revision >= previous.revision else { return false }
-        if revision == previous.revision { return self == previous }
+        if revision == previous.revision {
+            if self == previous { return true }
+            // A local chat restriction can redact this revision without the
+            // host ever seeing the permission change. Compare the same view.
+            guard previous.player(viewer)?.canChat == false,
+                let index = players.firstIndex(where: { $0.id == viewer }), players[index].canChat
+            else { return false }
+            var restricted = self
+            restricted.players[index].canChat = false
+            return restricted.projected(for: viewer) == previous
+        }
         if setupID == previous.setupID {
             guard round == previous.round, zone == previous.zone,
                 player(viewer)?.team == previous.player(viewer)?.team,
@@ -146,6 +156,7 @@ struct Relay: Sendable {
     private var lastRetry = Date.distantPast
     private var separated: Set<String> = []
     private var lastContact: [String: Date] = [:]
+    private var competingSince: [String: Date] = [:]
 
     var hosting: Bool { room?.host == me }
     var connected: Bool { rejection == nil && (hosting || (room != nil && waitingSince == nil)) }
@@ -230,6 +241,7 @@ struct Relay: Sendable {
             if room?.player(peer) != nil { separated.insert(peer) }
             receipts.remove(peer)
             lastContact[peer] = nil
+            competingSince[peer] = nil
             if hosting {
                 forgetPosition(of: peer)
                 room?.disconnect(peer)
@@ -344,7 +356,17 @@ struct Relay: Sendable {
                 notice = "Only the host can do that."
                 return
             }
-            guard pending.count < 20 else {
+            // Retrying an earlier check-in must not undo a later withdrawal.
+            if case .ready(let ready) = action {
+                pending.removeAll { $0.action == .ready(!ready) }
+                sent.removeAll {
+                    if case .request(_, let command) = $0.packet { return command.action == .ready(!ready) }
+                    return false
+                }
+            }
+            // Leave a slot for withdrawing consent even if chat fills up offline.
+            let reserve = current.searchAt == nil && current.player(me)?.ready == true && action != .ready(false)
+            guard pending.count < (reserve ? 19 : 20) else {
                 notice = "Reconnect before sending more."
                 return
             }
@@ -400,6 +422,11 @@ struct Relay: Sendable {
             } else {
                 lastAuthority = now
                 waitingSince = nil
+                // The locally redacted revision is incomplete. Ask for it again
+                // without interrupting an otherwise healthy game.
+                if canChat && room.player(me)?.canChat == false {
+                    send(.receipt(room.id, room.epoch, room.revision - 1), to: sender)
+                }
                 if paused.contains(me) { send(.withdraw(room.id, room.round, me), to: sender) }
             }
         case .rejected(let otherCode, let reason):
@@ -416,11 +443,21 @@ struct Relay: Sendable {
                 if sender == old.host {
                     guard incoming.epoch >= old.epoch, view.follows(old, for: me) else { return }
                 } else {
-                    // An ordinary client cannot replace a healthy, present host.
-                    guard old.player(sender) != nil,
-                        waitingSince != nil || (hosting && separated.contains(sender)),
+                    guard old.player(sender) != nil, waitingSince != nil || hosting,
                         incoming.winsElection(over: old)
                     else { return }
+                    if hosting && !separated.contains(sender) {
+                        // During one-way loss we still receive greetings while the
+                        // other phone elects itself. Require a fresh receipt before
+                        // treating those greetings as proof of a two-way link.
+                        guard let since = competingSince[sender] else {
+                            competingSince[sender] = now
+                            receipts.remove(sender)
+                            send(.state(old.projected(for: sender)), to: sender)
+                            return
+                        }
+                        guard now.timeIntervalSince(since) >= 15 else { return }
+                    }
                 }
                 if old.host != sender || old.round != incoming.round || old.epoch != incoming.epoch {
                     clearPositions()
@@ -429,6 +466,7 @@ struct Relay: Sendable {
             }
             room = view
             separated.removeAll()
+            competingSince.removeAll()
             lastContact[sender] = now
             lastAuthority = now
             waitingSince = nil
@@ -446,6 +484,7 @@ struct Relay: Sendable {
             }
             receipts.insert(sender)
             separated.remove(sender)
+            competingSince[sender] = nil
         case .request(let id, let command):
             guard hosting, let old = room, old.id == id, let actor = old.player(sender) else { return }
             if old.processed.contains(command.token) {
@@ -527,8 +566,10 @@ struct Relay: Sendable {
             radar = screen
             radar.allies = radar.allies.filter { $0.value.usable(at: now) }
         case .handoff(let next):
+            // The old host may have admitted the successor in a missed lobby
+            // update. follows() still rejects new seats during a running round.
             guard let old = room, old.host == sender, old.id == next.id, next.code == code,
-                next.epoch == old.epoch + 1, next.valid(for: me), old.player(next.host) != nil,
+                next.epoch == old.epoch + 1, next.valid(for: me), !old.banned.contains(next.host),
                 next.player(sender) == nil, next.follows(old, for: me)
             else { return }
             room = next.host == me ? next : guestView(of: next)

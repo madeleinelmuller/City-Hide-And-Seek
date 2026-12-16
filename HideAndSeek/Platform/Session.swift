@@ -6,7 +6,7 @@ final class Session {
     let gps = Positioning()
     private(set) var room: Room?
     private(set) var me = ""
-    private(set) var now = Date()
+    private(set) var now: Date
     private(set) var connecting = false
     private(set) var connection = ""
     private(set) var offline = false
@@ -39,6 +39,7 @@ final class Session {
 
     @ObservationIgnored private var relay: Relay?
     @ObservationIgnored private var practice: Practice?
+    private let clock: () -> Date
     private let link = GameLink()
     private let chime = Chime()
     @ObservationIgnored private var tracking = false
@@ -55,7 +56,9 @@ final class Session {
         return !zone.contains(point)
     }
 
-    init() {
+    init(clock: @escaping () -> Date = Date.init) {
+        self.clock = clock
+        now = clock()
         link.onStatus = { [weak self] message in self?.connection = message }
         link.onFailure = { [weak self] message in
             self?.reset(keepSave: true)
@@ -63,12 +66,12 @@ final class Session {
         }
         link.onData = { [weak self] data, peer in
             guard let self, let packet = Wire.decode(data) else { return }
-            self.relay?.receive(packet, from: peer, now: Date())
+            self.relay?.receive(packet, from: peer, now: self.clock())
             self.publish()
         }
         link.onPeers = { [weak self] peers in
             guard let self, self.relay != nil else { return }
-            self.relay?.updatePeers(peers, now: Date())
+            self.relay?.updatePeers(peers, now: self.clock())
             self.publish()
         }
         gps.onFix = { [weak self] point, accuracy, date in
@@ -76,9 +79,9 @@ final class Session {
         }
     }
 
-    func start(code: String? = nil, restoring: Bool = false) {
+    func start(code: String? = nil, restoring: Bool = false, plannedZone: Zone? = nil) {
         let save = restoring ? saved : nil
-        guard !restoring || save?.usable(at: Date()) == true else {
+        guard !restoring || save?.usable(at: clock()) == true else {
             discard()
             error = "The saved room has expired."
             return
@@ -86,12 +89,18 @@ final class Session {
         let hosting = save.map { $0.room.host == $0.me } ?? (code == nil)
         let target = save?.room.code ?? code ?? RoomCode.make()
         let nickname = save.flatMap { $0.room.player($0.me)?.name } ?? name
-        now = Date()
+        now = clock()
         connection = "Connecting to Game Center…"
         connecting = true
         link.onIdentity = { [weak self] id, chat in
             guard let self else { return }
             if self.relay == nil {
+                self.now = self.clock()
+                if let save, !save.usable(at: self.now) {
+                    self.reset(keepSave: false)
+                    self.error = "The saved room has expired."
+                    return
+                }
                 if let save, save.me != id {
                     self.reset(keepSave: true)
                     self.error = "Rejoin with the original Game Center account on this iPhone."
@@ -101,7 +110,10 @@ final class Session {
                 self.blocked = save?.blocked ?? []
                 self.relay = Relay(
                     me: id, name: nickname, canChat: chat, code: target,
-                    hosting: hosting, restore: save?.room, now: Date())
+                    hosting: hosting, restore: save?.room, now: self.now)
+                if hosting, save == nil, let plannedZone, plannedZone.validationError == nil {
+                    self.relay?.submit(.zone(plannedZone), now: self.now)
+                }
             } else {
                 self.relay?.permissions(chat)
             }
@@ -111,7 +123,7 @@ final class Session {
     }
 
     func rehearse() {
-        now = Date()
+        now = clock()
         practicing = true
         me = "me"
         practice = Practice(name: name.isEmpty ? "You" : name, now: now)
@@ -120,27 +132,27 @@ final class Session {
 
     func move(to point: Point) {
         guard practicing, room?.active == true else { return }
-        now = Date()
+        now = clock()
         practice?.move(to: point, now: now)
         publish()
     }
 
     func step(north: Double, east: Double) {
         guard practicing, room?.active == true else { return }
-        now = Date()
+        now = clock()
         practice?.move(north: north, east: east, now: now)
         publish()
     }
 
     func perform(_ action: Action) {
-        now = Date()
+        now = clock()
         if practicing { error = practice?.submit(action, now: now) } else { relay?.submit(action, now: now) }
         publish()
     }
 
     func tick() {
         guard relay != nil || practice != nil else { return }
-        now = Date()
+        now = clock()
         if practicing { practice?.tick(now: now) } else { relay?.tick(now: now) }
         publish()
     }
@@ -148,7 +160,7 @@ final class Session {
     func resume() {
         link.resume()
         tick()
-        if saved?.usable(at: Date()) == false && room == nil { discard() }
+        if saved?.usable(at: clock()) == false && room == nil { discard() }
     }
 
     func block(_ id: String, report post: UUID? = nil, notifyHost: Bool = false) {
@@ -159,11 +171,19 @@ final class Session {
         publish()
     }
 
+    var withdrawingReadiness: Bool {
+        pending > 0 && relay?.pending.contains(where: { $0.action == .ready(false) }) == true
+    }
+
     func checkIn() {
-        if player?.ready == true || checkingIn {
+        guard phase == .lobby, room?.zone != nil, !withdrawingReadiness else { return }
+        // GPS can be running before the host has acknowledged our check-in.
+        // Stop locally even if the network cannot yet deliver the withdrawal.
+        let submitted = sharing || player?.ready == true
+        if submitted || checkingIn {
             checkingIn = false
             sharing = false
-            if player?.ready == true { perform(.ready(false)) }
+            if submitted { perform(.ready(false)) }
             syncGPS()
         } else if practicing {
             perform(.ready(true))
@@ -187,7 +207,7 @@ final class Session {
 
     func resumeSharing() {
         guard !practicing, room?.active == true, player?.foundAt == nil,
-            let end = room?.endsAt, end > Date()
+            let end = room?.endsAt, end > clock()
         else { return }
         lastFix = .distantPast
         sharing = true
@@ -196,6 +216,10 @@ final class Session {
 
     func setBackground(_ enabled: Bool) {
         guard !practicing, sharing, room?.active == true else { return }
+        guard let end = room?.endsAt, end > clock() else {
+            tick()
+            return
+        }
         background = enabled
         if enabled { gps.requestAlways() }
         if tracking { gps.start(background: enabled && room?.active == true) }
@@ -206,7 +230,7 @@ final class Session {
     }
 
     private func didLocate(_ fix: Fix) {
-        let date = Date()
+        let date = clock()
         if room?.active == true, let end = room?.endsAt, date >= end {
             tick()
             return
@@ -266,7 +290,7 @@ final class Session {
                 && (saved?.room != state || saved?.blocked != blocked
                     || now.timeIntervalSince(saved?.savedAt ?? .distantPast) > 300)
             {
-                let save = SavePoint(me: me, room: state, blocked: blocked, savedAt: Date())
+                let save = SavePoint(me: me, room: state, blocked: blocked, savedAt: clock())
                 do {
                     try Archive.write(save)
                     saved = save
@@ -279,6 +303,24 @@ final class Session {
             simulatedFix = practice?.fix
             steering = practice?.isSteering ?? false
             catchRadius = practice?.catchRadius
+        }
+        let changedSetup = before?.round != state.round || before?.setupID != state.setupID
+        if phase != .lobby || changedSetup { checkingIn = false }
+        // A guest can reach the local deadline before receiving a result or
+        // an extension. A late packet must never restart background tracking.
+        let deadline = min(before?.endsAt ?? .distantFuture, state.endsAt ?? .distantFuture)
+        let expired = state.active && deadline <= clock()
+        // A restored seat may still have a live pin on the host. Withdraw it
+        // upon reconnection until the player opts in and supplies a fresh fix.
+        if state.active && (changedSetup || (sharing && expired)) {
+            relay?.withdrawFix()
+            flush()
+        }
+        if changedSetup || expired || phase == .finished || player?.foundAt != nil
+            || (phase == .lobby && player?.ready == false && pending == 0)
+        {
+            sharing = false
+            background = false
         }
         let live = practicing || sharing
         let fresh = live ? (practice?.radar ?? relay?.radar ?? Radar()) : Radar()
@@ -301,16 +343,6 @@ final class Session {
             }
         }
         if radar != fresh { radar = fresh }
-        if phase != .lobby || before?.setupID != state.setupID { checkingIn = false }
-        if before?.round != state.round || before?.setupID != state.setupID {
-            sharing = false
-            background = false
-        }
-        if phase == .finished || player?.foundAt != nil || (phase == .lobby && player?.ready == false && pending == 0)
-        {
-            sharing = false
-            background = false
-        }
         syncGPS()
         lastPhase = phase
     }
@@ -321,7 +353,7 @@ final class Session {
     }
 
     func leave() {
-        relay?.leave(now: Date())
+        relay?.leave(now: clock())
         flush()
         reset(keepSave: practicing || room == nil, flushing: room != nil)
     }

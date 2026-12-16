@@ -14,9 +14,21 @@ jobs:
         with:
           xcode-version: '26.x'
       - name: Test game rules
-        run: swift test
+        run: swift test -Xswiftc -warnings-as-errors
       - name: Exercise simulated sessions
         run: Tests/Integration/run.sh
+      - name: Start iPhone simulator
+        run: |
+          device=$(xcrun simctl list devices available --json | jq -er '
+            first(.devices | to_entries[] | select(.key | contains(".iOS-26-"))
+              | .value[] | select(.name | startswith("iPhone")) | .udid)
+            // error("No iOS 26 iPhone simulator available")')
+          echo "PHONE_UDID=$device" >> "$GITHUB_ENV"
+          if xcrun simctl list devices booted | grep -Fq "$device"; then
+            echo "Simulator is already running"
+          else
+            xcrun simctl boot "$device"
+          fi
       - name: Build for iOS Simulator
         run: |
           xcodebuild -project HideAndSeek.xcodeproj -scheme HideAndSeek \
@@ -30,13 +42,14 @@ jobs:
       - name: Run UI tests on iPhone
         id: ui
         run: |
-          device=$(xcrun simctl list devices available --json | jq -er '
-            first(.devices | to_entries[] | select(.key | contains(".iOS-26-"))
-              | .value[] | select(.name | startswith("iPhone")) | .udid)
-            // error("No iOS 26 iPhone simulator available")')
+          xcrun simctl bootstatus "$PHONE_UDID" -b
           xcodebuild -project HideAndSeek.xcodeproj -scheme HideAndSeek \
-            -configuration Debug -destination "platform=iOS Simulator,id=$device,arch=$(uname -m)" \
-            -resultBundlePath UITests.xcresult test
+            -configuration Debug -destination "platform=iOS Simulator,id=$PHONE_UDID,arch=$(uname -m)" \
+            -parallel-testing-enabled NO -resultBundlePath UITests.xcresult test
+          xcrun xcresulttool get test-results summary --path UITests.xcresult > "$RUNNER_TEMP/summary.json"
+          jq -e '(.passedTests >= 5) and (.failedTests == 0) and (.skippedTests == 0)' "$RUNNER_TEMP/summary.json"
+          jq -r '"**iPhone UI tests** · \(.passedTests) passed · \(.failedTests) failed · \(.skippedTests) skipped"' \
+            "$RUNNER_TEMP/summary.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Export simulator screenshots
         id: screenshots
         if: ${{ !cancelled() && steps.ui.outcome != 'skipped' && hashFiles('UITests.xcresult/Info.plist') != '' }}

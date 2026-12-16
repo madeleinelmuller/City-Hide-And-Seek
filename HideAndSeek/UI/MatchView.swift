@@ -29,7 +29,7 @@ struct MatchView: View {
                 game.practicing ? "Exit practice?" : "Leave this room?", isPresented: $confirmLeave,
                 titleVisibility: .visible
             ) {
-                Button(game.practicing ? "Exit practice" : "Leave room", role: .destructive) { game.leave() }
+                Button(game.practicing ? "End practice" : "Leave room", role: .destructive) { game.leave() }
             } message: {
                 Text(
                     game.practicing
@@ -182,7 +182,10 @@ private struct Lobby: View {
     private var practice: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Play as").font(.title2.weight(.black)).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 10) {
+            let layout =
+                typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 ForEach([Team.seeker, Team.hider], id: \.self) { role in
                     let selected = role == player.team
                     Button {
@@ -355,9 +358,18 @@ private struct Lobby: View {
         .overlay { Capsule().strokeBorder(Color.ink, lineWidth: 1.5) }
     }
 
+    private var canCancel: Bool { player.ready || game.sharing || game.checkingIn }
+    private var checkInTitle: String {
+        if game.withdrawingReadiness { return "Canceling check-in…" }
+        if game.checkingIn || (game.sharing && !player.ready) { return "Cancel check" }
+        return player.ready ? "I’m not ready" : "Ready up"
+    }
+
     private var startBar: some View {
         VStack(spacing: 8) {
-            if game.checkingIn {
+            if game.withdrawingReadiness {
+                Text("Location is off. Waiting for the host to confirm.").note()
+            } else if game.checkingIn {
                 if game.gps.denied, let url = URL(string: UIApplication.openSettingsURLString) {
                     Button("Open location settings") { openURL(url) }.font(.headline)
                 }
@@ -365,6 +377,8 @@ private struct Lobby: View {
                     game.outside
                         ? "Move inside the zone to ready up." : (game.gps.problem ?? "Checking your location…")
                 ).note()
+            } else if game.sharing && !player.ready {
+                Text("Waiting for the host to confirm your check-in.").note()
             } else if let problem = room.startProblem, player.ready || room.zone == nil {
                 Text(problem).note()
             } else if !game.practicing && !player.ready {
@@ -385,13 +399,13 @@ private struct Lobby: View {
                     .buttonStyle(PlayButtonStyle())
             } else {
                 Button(action: game.checkIn) {
-                    Label(
-                        game.checkingIn ? "Cancel check" : (player.ready ? "I’m not ready" : "Ready up"),
-                        systemImage: player.ready || game.checkingIn ? "xmark" : "checkmark")
+                    Label(checkInTitle, systemImage: canCancel ? "xmark" : "checkmark")
                 }
-                .buttonStyle(PlayButtonStyle(kind: player.ready || game.checkingIn ? .white : .lime))
+                .buttonStyle(PlayButtonStyle(kind: canCancel ? .white : .lime))
                 .accessibilityIdentifier("lobby.ready")
-                .disabled(room.zone == nil || (!game.checkingIn && (game.offline || game.pending > 0)))
+                .disabled(
+                    room.zone == nil || game.withdrawingReadiness
+                        || (!canCancel && (game.offline || game.pending > 0)))
             }
         }
         .multilineTextAlignment(.center)

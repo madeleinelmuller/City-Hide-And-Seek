@@ -32,11 +32,23 @@ final class PracticeFlowTests: XCTestCase {
         tap("home.practice")
         XCTAssertTrue(app.buttons["lobby.ready"].waitForExistence(timeout: 5))
         capture("Practice lobby")
+        // A cold MapKit launch can keep XCTest waiting for idle longer than
+        // Sprint's ten seconds. Exercise both phases with the real Classic clock.
+        tap("lobby.rules")
+        let sprint = app.buttons["rules.preset.sprint"]
+        XCTAssertTrue(sprint.waitForExistence(timeout: 12))
+        XCTAssertTrue(sprint.isSelected)
+        tap("rules.preset.classic")
+        tap("rules.save")
         tap("lobby.ready")
         tap("lobby.start")
-        XCTAssertTrue(app.staticTexts["Wait here"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Wait here"].waitForExistence(timeout: 18))
+        let firstHider = app.buttons["chase.player.bot-1"]
+        XCTAssertFalse(firstHider.exists)
+        XCTAssertFalse(app.buttons["chase.player.bot-2"].exists)
         capture("Seeker head start")
-        XCTAssertTrue(app.buttons["chase.player.bot-1"].waitForExistence(timeout: 18))
+        XCTAssertTrue(firstHider.waitForExistence(timeout: 80))
+        XCTAssertFalse(app.staticTexts["Wait here"].exists)
         capture("Seeker clues")
         for id in ["bot-1", "bot-2"] {
             tap("chase.player.\(id)")
@@ -48,6 +60,7 @@ final class PracticeFlowTests: XCTestCase {
         capture("Round result")
         tap("results.rematch")
         XCTAssertTrue(app.buttons["lobby.ready"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["practice.role.hider"].isSelected)
     }
 
     @MainActor
